@@ -1,67 +1,47 @@
 plugins {
-    id("net.neoforged.moddev")
-    id("org.sinytra.adapter.userdev")
-    id("net.neoforged.gradleutils") version("3.0.0")
-    `maven-publish`
+    base
+    alias(libs.plugins.spotless)
+    alias(libs.plugins.moddev) apply false
 }
 
-val versionMc: String by project
-val versionNeoForge: String by project
-
-gradleutils.version {
-    branches {
-        suffixBranch()
-        suffixExemptedBranches("1.21.x")
-    }
-}
-
-version = gradleutils.version.toString() + "+$versionMc"
-
-allprojects {
-    apply(plugin = "net.neoforged.moddev")
-
+subprojects {
     group = "org.sinytra.adapter"
 
-    base {
-        archivesName.set(project.name.lowercase())
-    }
-
-    java {
-        toolchain {
-            languageVersion.set(JavaLanguageVersion.of(21))
-        }
-        withSourcesJar()
-    }
-
-    neoForge {
-        version = versionNeoForge
-    }
+    apply(plugin = "com.diffplug.spotless")
 
     repositories {
         mavenCentral()
-        maven("https://maven.su5ed.dev/releases")
+        maven("https://libraries.minecraft.net")
+        maven("https://maven.fabricmc.net")
     }
 
-    if (name !== "test") {
-        apply(plugin = "maven-publish")
-
-        publishing {
-            publications {
-                create<MavenPublication>("mavenJava") {
-                    from(components["java"])
-                    artifactId = project.base.archivesName.get()
-                }
-            }
-            repositories {
-                maven {
-                    name = "Su5eD"
-                    url = uri("https://maven.su5ed.dev/releases")
-                    credentials {
-                        username = System.getenv("MAVEN_USER") ?: "not"
-                        password = System.getenv("MAVEN_PASSWORD") ?: "set"
-                    }
-                }
-            }
+    spotless {
+        java {
+            target("src/**/*.java")
+            eclipse("4.35").configFile(rootProject.file("codeformat/eclipse.xml"))
+            importOrderFile(rootProject.file("codeformat/adapter.importorder"))
+            removeUnusedImports()
+            trimTrailingWhitespace()
+            endWithNewline()
         }
     }
+
+    plugins.withType<JavaPlugin> {
+        extensions.configure<JavaPluginExtension> {
+            toolchain.languageVersion.set(JavaLanguageVersion.of(21))
+        }
+
+        tasks.withType<JavaCompile>().configureEach {
+            options.encoding = "UTF-8"
+        }
+
+        tasks.withType<Jar>().configureEach {
+            isPreserveFileTimestamps = false
+            isReproducibleFileOrder = true
+        }
+    }
+}
+
+tasks.check {
+    dependsOn(":core:check", ":test:check")
 }

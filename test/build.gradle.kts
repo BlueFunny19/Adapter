@@ -1,14 +1,19 @@
 plugins {
-    id("net.neoforged.moddev")
-    id("org.sinytra.adapter.userdev")
-    idea
+    java
+    alias(libs.plugins.moddev)
 }
 
 val testClasses: SourceSet by sourceSets.creating
+val cleanMinecraft = layout.buildDirectory.file("connector/minecraft-renamed.jar").get().asFile
 
 neoForge {
+    version = libs.versions.neoforge.get()
+    additionalMinecraftArtifacts.put("vanillaDeobfuscated", cleanMinecraft)
+
     mods {
-        create("adapterTest")
+        create("adapterTest") {
+            sourceSet(sourceSets.test.get())
+        }
     }
 
     unitTest {
@@ -17,41 +22,29 @@ neoForge {
     }
 }
 
-configurations {
-    named("testClassesCompileClasspath") {
-        extendsFrom(testCompileClasspath.get())
-    }
+configurations.named(testClasses.compileClasspathConfigurationName) {
+    extendsFrom(configurations.testCompileClasspath.get())
 }
 
 dependencies {
-    testImplementation(group = "org.sinytra.adapter", name = "core")
-    "neoForgeTestLibraries"(group = "org.sinytra.adapter", name = "core") {
+    testImplementation(project(":core"))
+    "neoForgeTestLibraries"(project(":core")) {
         isTransitive = false
     }
 
-    testImplementation(project(":runtime"))
-    testImplementation(platform("org.junit:junit-bom:5.9.1"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
-    testImplementation("org.assertj:assertj-core:3.25.1")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.assertj)
+    testRuntimeOnly(libs.junit.launcher)
     testRuntimeOnly(testClasses.output)
 }
 
-tasks {
-    test {
-        useJUnitPlatform()
-        systemProperty("adapter.core.paramdiff.debug", true)
-        systemProperty("adapter.clean.path", neoForge.additionalMinecraftArtifacts.getting("vanillaDeobfuscated").get().absolutePath)
-        systemProperty("forge.logging.console.level", "debug")
-        outputs.upToDateWhen { false }
-    }
+tasks.named<JavaCompile>(testClasses.compileJavaTaskName) {
+    options.compilerArgs.add("-parameters")
+}
 
-    named("compileTestClassesJava", JavaCompile::class.java) {
-        options.compilerArgs = listOf("-parameters")
-    }
-
-    named("testClasses") {
-        dependsOn("compileTestClassesJava")
-    }
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("adapter.clean.path", cleanMinecraft)
+    inputs.file(cleanMinecraft)
 }

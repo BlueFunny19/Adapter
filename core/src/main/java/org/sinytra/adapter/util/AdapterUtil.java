@@ -1,6 +1,5 @@
 package org.sinytra.adapter.util;
 
-import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.Int2IntFunction;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -11,38 +10,27 @@ import org.objectweb.asm.tree.*;
 import org.objectweb.asm.tree.analysis.SourceValue;
 import org.objectweb.asm.util.Textifier;
 import org.objectweb.asm.util.TraceMethodVisitor;
-import org.sinytra.adapter.env.ctx.MixinContext;
-import org.sinytra.adapter.env.ctx.MethodHelper;
-import org.sinytra.adapter.env.ctx.PatchEnvironment;
-import org.sinytra.adapter.env.ctx.TargetPair;
-import org.sinytra.adapter.env.util.MixinAnnotations;
-import org.sinytra.adapter.env.util.TypeConstants;
-import org.sinytra.adapter.patch.Recipe;
-import org.sinytra.adapter.analysis.locals.LocalVariableLookup;
-import org.sinytra.adapter.analysis.selector.AnnotationHandle;
-import org.sinytra.adapter.analysis.selector.AnnotationValueHandle;
-import org.slf4j.Logger;
+import org.sinytra.adapter.model.constant.MixinAnnotations;
 import org.slf4j.Marker;
 import org.slf4j.MarkerFactory;
-import org.spongepowered.asm.mixin.gen.AccessorInfo;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.*;
-import java.util.function.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 public final class AdapterUtil {
-    public static final String LAMBDA_PREFIX = "lambda$";
     public static final Marker MIXINPATCH = MarkerFactory.getMarker("MIXINPATCH");
-    private static final Pattern FIELD_REF_PATTERN = Pattern.compile("^(?<owner>L.+?;)?(?<name>[^:]+)?:(?<desc>.+)?$");
-    private static final String DEPRECATED = "Ljava/lang/Deprecated;";
-    private static final Logger LOGGER = LogUtils.getLogger();
 
-    public static boolean isDeprecated(MethodNode methodNode) {
-        return hasAnnotation(methodNode.visibleAnnotations, DEPRECATED);
+    @Nullable
+    public static MethodNode findMethod(ClassNode cls, String name, String desc) {
+        for (MethodNode method : cls.methods) {
+            if (method.name.equals(name) && method.desc.equals(desc)) {
+                return method;
+            }
+        }
+        return null;
     }
 
     public static MethodNode copyMethod(MethodNode original) {
@@ -51,45 +39,9 @@ public final class AdapterUtil {
         return copy;
     }
 
-    public static int getLVTOffsetForType(Type type) {
-        return type.equals(Type.DOUBLE_TYPE) || type.equals(Type.LONG_TYPE) ? 2 : 1;
-    }
-
-    public static String randomString(int length) {
-        int leftLimit = 48; // numeral '0'
-        int rightLimit = 122; // letter 'z'
-        Random random = new Random();
-
-        return random.ints(leftLimit, rightLimit + 1)
-            .filter(i -> (i <= 57 || i >= 65) && (i <= 90 || i >= 97))
-            .limit(length)
-            .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
-            .toString();
-    }
-
     public static boolean isAnonymousClass(String name) {
         // Regex: second to last char in class name must be '$', and the class name must end with a number
         return name.matches("^.+\\$\\d+$");
-    }
-
-    public static Optional<String> getAccessorTargetFieldName(String owner, MethodNode method, AnnotationHandle annotationHandle, PatchEnvironment environment) {
-        return annotationHandle.<String>getValue("value")
-            .map(AnnotationValueHandle::get)
-            .filter(str -> !str.isEmpty())
-            .or(() -> Optional.ofNullable(AccessorInfo.AccessorName.of(method.name))
-                .map(name -> environment.refmapHolder().remap(owner, name.name)));
-    }
-
-    public static String maybeRemapFieldRef(String reference) {
-        Matcher matcher = FIELD_REF_PATTERN.matcher(reference);
-        if (matcher.matches()) {
-            String name = matcher.group("name");
-            String desc = matcher.group("desc");
-            if (name != null && desc != null) {
-                return Objects.requireNonNullElse(matcher.group("owner"), "") + name + ":" + desc;
-            }
-        }
-        return reference;
     }
 
     @Nullable
@@ -116,13 +68,23 @@ public final class AdapterUtil {
         }
     }
 
-    public static boolean canHandleLocalVarInsnValue(AbstractInsnNode insn) {
-        return insn instanceof VarInsnNode || insn instanceof IincInsnNode;
+    public static void shiftLocals(MethodNode methodNode, int delta) {
+        if (methodNode.localVariables != null) {
+            methodNode.localVariables.forEach(lvn -> lvn.index += delta);
+        }
+        replaceLVT(methodNode, index -> Math.max(index + delta, 0));
     }
 
-    public static int getInsnIntConstValue(AbstractInsnNode insn) {
-        return getIntConstValue(insn)
-            .orElseThrow(() -> new IllegalArgumentException("Not an int constant opcode: " + insn.getOpcode()));
+    public static void makeStatic(MethodNode methodNode) {
+        methodNode.access |= Opcodes.ACC_STATIC;
+        if (methodNode.localVariables != null) {
+            methodNode.localVariables.removeIf(lvn -> lvn.index == 0);
+        }
+        shiftLocals(methodNode, -1);
+    }
+
+    public static boolean canHandleLocalVarInsnValue(AbstractInsnNode insn) {
+        return insn instanceof VarInsnNode || insn instanceof IincInsnNode;
     }
 
     public static OptionalInt getIntConstValue(AbstractInsnNode insn) {
@@ -159,16 +121,40 @@ public final class AdapterUtil {
     }
 
     public static VarInsnNode loadType(Type type, int index) {
-        int opcode = OpcodeUtil.getLoadOpcode(type.getSort());
-        return new VarInsnNode(opcode, index);
+        return new VarInsnNode(OpcodeUtil.getLoadOpcode(type), index);
     }
 
     public static boolean isShadowField(FieldNode field) {
         return AdapterUtil.hasAnnotation(field.visibleAnnotations, MixinAnnotations.SHADOW);
     }
 
-    public static boolean hasAnnotation(List<AnnotationNode> annotations, String desc) {
-        return annotations != null && annotations.stream().anyMatch(an -> desc.equals(an.desc));
+    public static boolean hasAnnotation(@Nullable List<AnnotationNode> annotations, String desc) {
+        return getAnnotation(annotations, desc) != null;
+    }
+
+    @Nullable
+    public static AnnotationNode getAnnotation(@Nullable List<AnnotationNode> annotations, String desc) {
+        if (annotations != null) {
+            for (AnnotationNode annotation : annotations) {
+                if (desc.equals(annotation.desc)) {
+                    return annotation;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    @SuppressWarnings("unchecked")
+    public static <T> T getAnnotationValue(AnnotationNode annotation, String key) {
+        if (annotation.values != null) {
+            for (int i = 0; i + 1 < annotation.values.size(); i += 2) {
+                if (key.equals(annotation.values.get(i))) {
+                    return (T) annotation.values.get(i + 1);
+                }
+            }
+        }
+        return null;
     }
 
     // Adapted from org.spongepowered.asm.mixin.injection.callback.CallbackInjector summariseLocals
@@ -182,93 +168,6 @@ public final class AdapterUtil {
             }
         }
         return list;
-    }
-
-    public static <T> List<T> getAnnotatedParameters(MethodNode methodNode, Type[] parameters, String annotationDesc, BiFunction<AnnotationNode, Type, T> processor) {
-        List<T> list = new ArrayList<>();
-        if (methodNode.invisibleParameterAnnotations != null) {
-            for (int i = 0; i < methodNode.invisibleParameterAnnotations.length; i++) {
-                List<AnnotationNode> parameterAnnotations = methodNode.invisibleParameterAnnotations[i];
-                if (parameterAnnotations != null) {
-                    for (AnnotationNode paramAnn : parameterAnnotations) {
-                        if (annotationDesc.equals(paramAnn.desc)) {
-                            Type type = parameters[i];
-                            list.add(processor.apply(paramAnn, type));
-                        }
-                    }
-                }
-            }
-        }
-        return list;
-    }
-
-    @Nullable
-    public static CapturedLocals getCapturedLocals(MixinContext context, Recipe recipe) {
-        TargetPair target = recipe.getDirtyTarget();
-        if (target == null) return null;
-
-        return getCapturedLocals(context, target);
-    }
-
-    // TODO Better way?
-    @Nullable
-    public static CapturedLocals getCapturedLocals(MixinContext context, TargetPair dirtyTarget) {
-        MethodNode methodNode = context.methodNode();
-        Type[] params = Type.getArgumentTypes(methodNode.desc);
-        OptionalInt paramLocalPos = getCapturedLocalStartingIndex(params);
-        // Sanity check to make sure the injector method takes in a CI or CIR argument
-        if (paramLocalPos.isEmpty()) {
-            LOGGER.debug("Missing CI or CIR argument in injector of type {}", context.methodAnnotation().getDesc());
-            return null;
-        }
-
-        List<Type> ignored = getAnnotatedParameters(methodNode, params, MixinAnnotations.SHARE, (node, type) -> type);
-        Type[] availableParams = Stream.of(params).filter(t -> !ignored.contains(t)).toArray(Type[]::new);
-
-        boolean isStatic = MethodHelper.isStatic(methodNode);
-        int lvtOffset = isStatic ? 0 : 1;
-        // The first local var in the method's params comes after the target's params plus the CI/CIR parameter
-        int paramLocalPosVal = paramLocalPos.getAsInt();
-        // Get expected local variables from method parameters
-        List<Type> expected = AdapterUtil.summariseLocals(availableParams, paramLocalPosVal);
-        int paramLocalPosEnd = paramLocalPosVal + expected.size() - 1;
-        return new CapturedLocals(dirtyTarget, isStatic, paramLocalPosVal, paramLocalPosEnd, lvtOffset, expected, new LocalVariableLookup(methodNode));
-    }
-
-    private static OptionalInt getCapturedLocalStartingIndex(Type[] params) {
-        for (int i = 0; i < params.length; i++) {
-            Type param = params[i];
-            if ((param.equals(TypeConstants.CI_TYPE) || param.equals(TypeConstants.CIR_TYPE)) && i + 1 < params.length) {
-                return OptionalInt.of(i + 1);
-            }
-        }
-        return OptionalInt.empty();
-    }
-
-    public static AbstractInsnNode iterateInsns(AbstractInsnNode insn, UnaryOperator<AbstractInsnNode> flow, Predicate<AbstractInsnNode> filter) {
-        for (AbstractInsnNode i = flow.apply(insn); i != null; i = flow.apply(i)) {
-            if (filter.test(i)) {
-                return i;
-            }
-        }
-        return null;
-    }
-
-    public static <T> T[] removeArrayElement(T[] arr, int index, IntFunction<T[]> arrayGen) {
-        if (arr == null) {
-            return null;
-        }
-        List<T> list = new ArrayList<>(Arrays.asList(arr));
-        list.remove(index);
-        return list.toArray(arrayGen);
-    }
-
-    /**
-     * @param paramLocalStart inclusive
-     * @param paramLocalEnd   inclusive
-     */
-    public record CapturedLocals(TargetPair target, boolean isStatic, int paramLocalStart, int paramLocalEnd, int lvtOffset,
-                                 List<Type> expected, LocalVariableLookup lvt) {
     }
 
     @VisibleForTesting
@@ -314,11 +213,17 @@ public final class AdapterUtil {
         return insns.stream().map(i -> i.clone(Map.of())).toList();
     }
 
-    public static <T> boolean allElementsEqual(Collection<T> list, BiPredicate<T, T> equalityFn) {
-        return list.stream()
-            .reduce((a, b) -> equalityFn.test(a, b) ? a : null)
-            .map(x -> true)
-            .orElse(true);
+    public static <T> Optional<T> findOne(Collection<T> candidates, Predicate<? super T> predicate) {
+        T match = null;
+        for (T candidate : candidates) {
+            if (predicate.test(candidate)) {
+                if (match != null) {
+                    return Optional.empty();
+                }
+                match = candidate;
+            }
+        }
+        return Optional.ofNullable(match);
     }
 
     public static void replaceRangeInclusive(InsnList list, AbstractInsnNode start, AbstractInsnNode end, List<AbstractInsnNode> replacement) {
@@ -343,9 +248,8 @@ public final class AdapterUtil {
     }
 
     @Nullable
-    public static AbstractInsnNode getSingleInsn(List<? extends SourceValue> values, int index) {
-        SourceValue value = values.get(index);
-        return getSingleInsn(value);
+    public static <T> T getSingleOrNull(Collection<T> collection) {
+        return collection.size() == 1 ? collection.iterator().next() : null;
     }
 
     public static MethodInsnNode box(Type primitive) {
@@ -372,6 +276,19 @@ public final class AdapterUtil {
             case Type.VOID -> Type.getObjectType("java/lang/Void");
             default -> throw new IllegalStateException("Not a primitive type: " + type);
         };
+    }
+
+    public static String shortenPackage(String pkg) {
+        int first = pkg.indexOf('.');
+        if (first < 0) return pkg;
+        int second = pkg.indexOf('.', first + 1);
+        return second < 0 ? pkg : pkg.substring(0, second);
+    }
+
+    public static String internalNameToPkg(String internalName) {
+        int lastSlash = internalName.lastIndexOf('/');
+        if (lastSlash < 0) return "";
+        return internalName.substring(0, lastSlash).replace('/', '.');
     }
 
     private AdapterUtil() {
