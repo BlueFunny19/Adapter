@@ -10,7 +10,11 @@ import org.objectweb.asm.tree.MethodNode;
 import org.sinytra.adapter.util.AdapterUtil;
 import org.sinytra.adapter.util.SingleValueHandle;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 
 public class LVTSnapshot {
     private final List<LocalVar> locals;

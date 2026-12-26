@@ -3,7 +3,10 @@ package org.sinytra.adapter.util;
 import com.mojang.datafixers.util.Pair;
 import org.objectweb.asm.Type;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 

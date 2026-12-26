@@ -11,9 +11,17 @@ import org.sinytra.adapter.model.ann.SliceData;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.util.MixinBridge;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
-import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.*;
+import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.AT_SHIFT;
+import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_AT;
+import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_CONSTANT;
+import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_SLICE;
 
 public final class InjectionLocator {
     private final MixinContext context;

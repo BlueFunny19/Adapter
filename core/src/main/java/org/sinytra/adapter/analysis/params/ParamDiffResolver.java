@@ -3,7 +3,12 @@ package org.sinytra.adapter.analysis.params;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
-import org.sinytra.adapter.edit.param.*;
+import org.sinytra.adapter.edit.param.InjectParameterTransform;
+import org.sinytra.adapter.edit.param.MoveParametersTransformer;
+import org.sinytra.adapter.edit.param.ParameterTransformer;
+import org.sinytra.adapter.edit.param.RemoveParameterTransformer;
+import org.sinytra.adapter.edit.param.ReplaceParametersTransformer;
+import org.sinytra.adapter.edit.param.SwapParametersTransformer;
 
 import java.util.ArrayList;
 import java.util.List;

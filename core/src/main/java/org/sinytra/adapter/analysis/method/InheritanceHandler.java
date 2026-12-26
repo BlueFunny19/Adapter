@@ -4,7 +4,11 @@ import org.objectweb.asm.tree.ClassNode;
 import org.sinytra.adapter.api.ClassLookup;
 import org.sinytra.adapter.model.constant.TypeConstants;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class InheritanceHandler {

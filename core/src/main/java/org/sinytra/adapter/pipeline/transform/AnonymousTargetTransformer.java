@@ -2,7 +2,12 @@ package org.sinytra.adapter.pipeline.transform;
 
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
-import org.objectweb.asm.tree.*;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.InnerClassNode;
+import org.objectweb.asm.tree.MethodNode;
 import org.sinytra.adapter.api.ClassLookup;
 import org.sinytra.adapter.api.ClassPatchContext;
 import org.sinytra.adapter.api.ClassTransformer;

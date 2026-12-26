@@ -8,7 +8,12 @@ import org.sinytra.adapter.edit.param.InjectParameterTransform;
 import org.sinytra.adapter.edit.param.RemoveParameterTransformer;
 import org.sinytra.adapter.edit.param.ReplaceParametersTransformer;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

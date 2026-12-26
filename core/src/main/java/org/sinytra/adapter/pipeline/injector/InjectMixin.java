@@ -26,9 +26,13 @@ import org.sinytra.adapter.pipeline.resolver.Resolvers;
 import java.util.List;
 import java.util.Objects;
 
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.*;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CALLBACK_INFO;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.KEEP;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.TARGET_ARGS;
 import static org.sinytra.adapter.model.param.HandlerSignature.slot;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.*;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CI_CIR;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.LOCALS;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.METHOD_PARAMS;
 
 public class InjectMixin extends AbstractMixinType {
     private static final PropertyContainerTemplate TEMPLATE = ConfigurationTemplates.MIXIN_AT.extend()

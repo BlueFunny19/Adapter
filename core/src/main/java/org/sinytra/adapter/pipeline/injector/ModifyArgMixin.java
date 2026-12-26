@@ -23,7 +23,7 @@ import org.sinytra.adapter.pipeline.resolver.Resolvers;
 import java.util.List;
 
 import static org.sinytra.adapter.model.config.key.MixinKeys.INDEX;
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.*;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.VALUE;
 import static org.sinytra.adapter.model.param.HandlerSignature.slot;
 import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.SINGLE_ANY;
 

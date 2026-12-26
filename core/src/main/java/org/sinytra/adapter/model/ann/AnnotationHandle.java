@@ -3,7 +3,13 @@ package org.sinytra.adapter.model.ann;
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.tree.AnnotationNode;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 
 public final class AnnotationHandle {
     private final AnnotationNode annotationNode;

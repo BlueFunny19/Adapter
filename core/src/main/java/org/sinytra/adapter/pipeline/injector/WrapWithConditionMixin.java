@@ -21,9 +21,13 @@ import org.sinytra.adapter.pipeline.resolver.Resolvers;
 
 import java.util.List;
 
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.*;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CALL_OPERANDS;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CAPTURED_TARGET_ARGS;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.KEEP;
 import static org.sinytra.adapter.model.param.HandlerSignature.slot;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.*;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CAPTURED_PARAMS;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.LOCALS;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.METHOD_PARAMS;
 
 public class WrapWithConditionMixin extends AbstractMixinType {
     private static final PropertyContainerTemplate TEMPLATE = ConfigurationTemplates.MIXIN_AT.extend()
