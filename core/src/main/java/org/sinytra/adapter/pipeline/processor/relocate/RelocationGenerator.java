@@ -101,7 +101,8 @@ public final class RelocationGenerator {
                 }
                 case KEEP_VALUE -> gen.loadArg(0);
                 case PROCEED -> gen.push(true);
-                case CALL_ORIGINAL -> guardStack = Math.max(guardStack, callOriginal(gen, params));
+                case CALL_ORIGINAL -> guardStack = Math.max(guardStack,
+                        callOriginal(gen, params, params.indexOf(TypeConstants.OPERATION_TYPE)));
             }
             gen.returnValue();
             gen.visitLabel(run);
@@ -147,8 +148,7 @@ public final class RelocationGenerator {
         return size;
     }
 
-    private static int callOriginal(GeneratorAdapter gen, List<Type> params) {
-        int operation = params.indexOf(TypeConstants.OPERATION_TYPE);
+    private static int callOriginal(GeneratorAdapter gen, List<Type> params, int operation) {
         gen.loadArg(operation);
         gen.push(operation);
         gen.newArray(TypeConstants.OBJECT_TYPE);
@@ -193,10 +193,8 @@ public final class RelocationGenerator {
                 name = base + "$" + i;
             }
             depth = new FieldNode(Opcodes.ACC_PRIVATE, name, Type.INT_TYPE.getDescriptor(), null, null);
-            methods = List.of(
-                    generateIsActive(generatedTarget, depth),
-                    generateDepthChange(origin, call, ordinal, generatedTarget, depth, 1),
-                    generateDepthChange(origin, call, ordinal, generatedTarget, depth, -1));
+            methods = List.of(generateIsActive(generatedTarget, depth),
+                    generateGuardWrapper(origin.methodNode(), call, ordinal, generatedTarget, depth));
             generatedTarget.fields.add(depth);
             generatedTarget.methods.addAll(methods);
         }
@@ -209,7 +207,7 @@ public final class RelocationGenerator {
         return depth.name;
     }
 
-    private static MethodNode generateIsActive(ClassNode generatedTarget, FieldNode depth) {
+    static MethodNode generateIsActive(ClassNode generatedTarget, FieldNode depth) {
         MethodNode active = new MethodNode(Opcodes.ACC_PUBLIC, depth.name, "()Z", null, null);
         GeneratorAdapter gen = new GeneratorAdapter(active, active.access, active.name, active.desc);
         Label inactive = new Label();
@@ -227,43 +225,55 @@ public final class RelocationGenerator {
         return active;
     }
 
-    private static MethodNode generateDepthChange(TargetPair origin, MethodInsnNode call, int ordinal,
-            ClassNode generatedTarget, FieldNode depth, int change) {
-        Type callback = Type.getReturnType(origin.methodNode().desc) == Type.VOID_TYPE
-                ? TypeConstants.CI_TYPE
-                : TypeConstants.CIR_TYPE;
-        String name = depth.name + (change > 0 ? "$enter" : "$exit");
-        MethodNode inject = new MethodNode(Opcodes.ACC_PRIVATE, name,
-                Type.getMethodDescriptor(Type.VOID_TYPE, callback), null, null);
-        AnnotationVisitor annotation = inject.visitAnnotation(MixinAnnotations.INJECT, true);
+    static MethodNode generateGuardWrapper(MethodNode origin, MethodInsnNode call, int ordinal,
+            ClassNode generatedTarget, FieldNode depth) {
+        List<Type> params = new ArrayList<>();
+        if (call.getOpcode() != Opcodes.INVOKESTATIC) {
+            params.add(Type.getObjectType(call.owner));
+        }
+        params.addAll(List.of(Type.getArgumentTypes(call.desc)));
+        int operation = params.size();
+        params.add(TypeConstants.OPERATION_TYPE);
+        String desc = Type.getMethodDescriptor(Type.getReturnType(call.desc), params.toArray(Type[]::new));
+        MethodNode wrapper = new MethodNode(Opcodes.ACC_PRIVATE, depth.name + "$wrap", desc, null, null);
+        AnnotationVisitor annotation = wrapper.visitAnnotation(MixinAnnotations.WRAP_OPERATION, true);
         AnnotationVisitor method = annotation.visitArray("method");
-        method.visit(null, origin.methodNode().name + origin.methodNode().desc);
+        method.visit(null, origin.name + origin.desc);
         method.visitEnd();
         AnnotationVisitor ats = annotation.visitArray("at");
         AnnotationVisitor at = ats.visitAnnotation(null, MixinAnnotations.AT);
         at.visit("value", "INVOKE");
         at.visit("target", Type.getObjectType(call.owner).getDescriptor() + call.name + call.desc);
         at.visit("ordinal", ordinal);
-        if (change < 0) {
-            at.visitEnum("shift", "Lorg/spongepowered/asm/mixin/injection/At$Shift;", "AFTER");
-        }
         at.visitEnd();
         ats.visitEnd();
         annotation.visitEnd();
 
         Type owner = Type.getObjectType(generatedTarget.name);
-        GeneratorAdapter gen = new GeneratorAdapter(inject, inject.access, inject.name, inject.desc);
+        // Paired BEFORE/AFTER injections leak a positive depth when a wrapped invocation throws.
+        GeneratorAdapter gen = new GeneratorAdapter(wrapper, wrapper.access, wrapper.name, wrapper.desc);
+        changeDepth(gen, owner, depth, 1);
+        Label start = gen.mark();
+        int stack = callOriginal(gen, params, operation);
+        Label end = gen.mark();
+        changeDepth(gen, owner, depth, -1);
+        gen.returnValue();
+        gen.catchException(start, end, null);
+        changeDepth(gen, owner, depth, -1);
+        gen.throwException();
+        gen.endMethod();
+        wrapper.maxStack = stack;
+        wrapper.maxLocals = Type.getArgumentsAndReturnSizes(desc) >> 2;
+        return wrapper;
+    }
+
+    private static void changeDepth(GeneratorAdapter gen, Type owner, FieldNode depth, int change) {
         gen.loadThis();
         gen.dup();
         gen.getField(owner, depth.name, Type.INT_TYPE);
         gen.push(change);
         gen.math(GeneratorAdapter.ADD, Type.INT_TYPE);
         gen.putField(owner, depth.name, Type.INT_TYPE);
-        gen.returnValue();
-        gen.endMethod();
-        inject.maxStack = 3;
-        inject.maxLocals = 2;
-        return inject;
     }
 
     public static void generateMove(MixinContext context, String destinationClass, RelocationPlan.Move plan) {

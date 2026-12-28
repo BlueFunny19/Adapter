@@ -24,6 +24,7 @@ dependencies {
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.mixinextras)
     testRuntimeOnly(libs.junit.launcher)
 }
 

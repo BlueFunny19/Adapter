@@ -86,8 +86,11 @@ public final class RelocationSolver {
         if (receiver == null) {
             return new Result.Unbound("nothing at the new target holds the original instance");
         }
-        return new Result.Solved(new RelocationPlan.Mirror(handlerOwner, isStatic, receiver, forwarded,
-                findGuard(context, dirty, relocation, handlerOwner)));
+        var guard = findGuard(context, dirty, relocation, handlerOwner);
+        if (guard != null && guard.via().call().getOpcode() == Opcodes.INVOKESPECIAL) {
+            return new Result.Unbound("the origin requires a special invocation that cannot be wrapped safely");
+        }
+        return new Result.Solved(new RelocationPlan.Mirror(handlerOwner, isStatic, receiver, forwarded, guard));
     }
 
     /// {@return a guard that limits the mirror to calls from the original method, or null if it can't be limited}
