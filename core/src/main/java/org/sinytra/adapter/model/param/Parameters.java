@@ -1,13 +1,13 @@
 package org.sinytra.adapter.model.param;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.MethodNode;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 
 public final class Parameters {
     public static List<Parameter> parse(MethodNode method) {
@@ -33,7 +33,8 @@ public final class Parameters {
         return parameters;
     }
 
-    private static void parseAnnotations(Parameter.Builder builder, @Nullable List<AnnotationNode>[] source, boolean visible, int index) {
+    private static void parseAnnotations(Parameter.Builder builder, @Nullable List<AnnotationNode>[] source,
+            boolean visible, int index) {
         if (source != null && source.length > index) {
             List<AnnotationNode> annotations = source[index];
             if (annotations != null) {

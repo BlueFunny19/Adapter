@@ -1,10 +1,11 @@
 package org.sinytra.adapter.model.config;
 
+import java.util.Objects;
+
 import com.google.common.base.MoreObjects;
 import org.jetbrains.annotations.Nullable;
-import org.sinytra.adapter.model.ann.RefMapper;
 
-import java.util.Objects;
+import org.sinytra.adapter.model.ann.RefMapper;
 
 public class PropertyKey<T> {
     private final String name;
@@ -33,7 +34,8 @@ public class PropertyKey<T> {
 
     public Object serialize(T value) {
         if (this.serializer == null) {
-            throw new RuntimeException("Cannot serialize property '%s' as it does not define a serialized".formatted(this.name));
+            throw new RuntimeException(
+                    "Cannot serialize property '%s' as it does not define a serialized".formatted(this.name));
         }
         return this.serializer.serialize(value);
     }
@@ -41,8 +43,8 @@ public class PropertyKey<T> {
     @Override
     public String toString() {
         return MoreObjects.toStringHelper(this)
-            .add("name", name)
-            .toString();
+                .add("name", name)
+                .toString();
     }
 
     public static <T> PropertyKey<T> create(String name) {
@@ -51,9 +53,9 @@ public class PropertyKey<T> {
 
     public static <T> PropertyKey<T> create(String name, Class<T> type) {
         return PropertyKey.<T>builder(name)
-            .serializable()
-            .parseAs(type)
-            .build();
+                .serializable()
+                .parseAs(type)
+                .build();
     }
 
     public static <T> Builder<T> builder(String name) {
@@ -86,10 +88,10 @@ public class PropertyKey<T> {
                     String enumValue = ((String[]) value)[1];
                     return (T) Enum.valueOf((Class) type, enumValue);
                 })
-                    .serializer(value -> {
-                        String name = ((Enum) value).name();
-                        return new String[] { type.descriptorString(), name };
-                    });
+                        .serializer(value -> {
+                            String name = ((Enum) value).name();
+                            return new String[]{type.descriptorString(), name};
+                        });
             }
             return parser((value, mapper) -> type.cast(value));
         }

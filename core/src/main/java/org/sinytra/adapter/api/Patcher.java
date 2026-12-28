@@ -1,12 +1,13 @@
 package org.sinytra.adapter.api;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import org.objectweb.asm.tree.ClassNode;
-import org.sinytra.adapter.pipeline.PatcherImpl;
 
-import java.util.ArrayList;
-import java.util.List;
+import org.sinytra.adapter.pipeline.PatcherImpl;
 
 /**
  * Patches mixin classes so that they apply to the dirty environment.

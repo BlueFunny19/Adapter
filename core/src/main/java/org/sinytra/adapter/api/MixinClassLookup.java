@@ -1,11 +1,11 @@
 package org.sinytra.adapter.api;
 
+import java.util.Optional;
+
 import com.mojang.logging.LogUtils;
 import org.objectweb.asm.tree.ClassNode;
 import org.slf4j.Logger;
 import org.spongepowered.asm.service.MixinService;
-
-import java.util.Optional;
 
 public class MixinClassLookup implements ClassLookup {
     public static MixinClassLookup INSTANCE = new MixinClassLookup();

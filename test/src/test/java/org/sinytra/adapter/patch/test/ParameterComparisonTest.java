@@ -1,27 +1,28 @@
 package org.sinytra.adapter.patch.test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.analysis.params.LayeredParamsDiffSnapshot;
 import org.sinytra.adapter.analysis.params.ParamsEditDistance;
 import org.sinytra.adapter.analysis.params.TypeRelation;
 import org.sinytra.adapter.patch.test_main.mixin.MinecraftMixinPatchTest;
 
-import java.io.IOException;
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 public class ParameterComparisonTest {
     @Test
     public void testCompareInsertedParameters() {
         LayeredParamsDiffSnapshot diff = diff(
-            List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class)),
-            List.of(Type.getType(String.class), Type.DOUBLE_TYPE, Type.FLOAT_TYPE, Type.INT_TYPE, Type.getType(Object.class))
-        );
+                List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class)),
+                List.of(Type.getType(String.class), Type.DOUBLE_TYPE, Type.FLOAT_TYPE, Type.INT_TYPE,
+                        Type.getType(Object.class)));
         assertEquals(2, diff.insertions().size());
         assertTrue(diff.replacements().isEmpty());
     }
@@ -29,9 +30,8 @@ public class ParameterComparisonTest {
     @Test
     public void testCompareReplacedParameters() {
         LayeredParamsDiffSnapshot diff = diff(
-            List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class)),
-            List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(List.class))
-        );
+                List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class)),
+                List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(List.class)));
         assertTrue(diff.insertions().isEmpty());
         assertEquals(1, diff.replacements().size());
     }
@@ -39,9 +39,9 @@ public class ParameterComparisonTest {
     @Test
     public void testCompareCombinedParameters() {
         LayeredParamsDiffSnapshot diff = diff(
-            List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class)),
-            List.of(Type.getType(String.class), Type.FLOAT_TYPE, Type.INT_TYPE, Type.getType(List.class), Type.DOUBLE_TYPE)
-        );
+                List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class)),
+                List.of(Type.getType(String.class), Type.FLOAT_TYPE, Type.INT_TYPE, Type.getType(List.class),
+                        Type.DOUBLE_TYPE));
         assertEquals(2, diff.insertions().size());
         assertEquals(1, diff.replacements().size());
     }
@@ -49,9 +49,9 @@ public class ParameterComparisonTest {
     @Test
     public void testCompareAppendedParameters() {
         LayeredParamsDiffSnapshot diff = diff(
-            List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class)),
-            List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class), Type.FLOAT_TYPE, Type.DOUBLE_TYPE)
-        );
+                List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class)),
+                List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class), Type.FLOAT_TYPE,
+                        Type.DOUBLE_TYPE));
         assertEquals(2, diff.insertions().size());
         assertEquals(3, diff.insertions().getFirst().index());
         assertTrue(diff.replacements().isEmpty());
@@ -62,10 +62,13 @@ public class ParameterComparisonTest {
         ClassNode cleanNode = MinecraftMixinPatchTest.loadClass("org/sinytra/adapter/test_cls/common/CleanDummyClass");
         ClassNode dirtyNode = MinecraftMixinPatchTest.loadClass("org/sinytra/adapter/test_cls/common/DirtyDummyClass");
 
-        MethodNode cleanMethod = cleanNode.methods.stream().filter(m -> m.name.equals("namedInsertionTest")).findFirst().orElseThrow();
-        MethodNode dirtyMethod = dirtyNode.methods.stream().filter(m -> m.name.equals("namedInsertionTest")).findFirst().orElseThrow();
+        MethodNode cleanMethod = cleanNode.methods.stream().filter(m -> m.name.equals("namedInsertionTest")).findFirst()
+                .orElseThrow();
+        MethodNode dirtyMethod = dirtyNode.methods.stream().filter(m -> m.name.equals("namedInsertionTest")).findFirst()
+                .orElseThrow();
 
-        LayeredParamsDiffSnapshot diff = ParamsEditDistance.diffParameters(cleanMethod, dirtyMethod, TypeRelation.STATIC);
+        LayeredParamsDiffSnapshot diff = ParamsEditDistance.diffParameters(cleanMethod, dirtyMethod,
+                TypeRelation.STATIC);
         assertEquals(1, diff.insertions().size());
         assertEquals(7, diff.insertions().getFirst().index());
         assertEquals(Type.FLOAT_TYPE, diff.insertions().getFirst().type());
@@ -75,9 +78,8 @@ public class ParameterComparisonTest {
     @Test
     public void testCompareRemovedParameters() {
         LayeredParamsDiffSnapshot diff = diff(
-            List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class), Type.FLOAT_TYPE),
-            List.of(Type.getType(String.class), Type.getType(Object.class), Type.FLOAT_TYPE, Type.DOUBLE_TYPE)
-        );
+                List.of(Type.getType(String.class), Type.INT_TYPE, Type.getType(Object.class), Type.FLOAT_TYPE),
+                List.of(Type.getType(String.class), Type.getType(Object.class), Type.FLOAT_TYPE, Type.DOUBLE_TYPE));
         assertEquals(1, diff.insertions().size());
         assertTrue(diff.replacements().isEmpty());
         assertTrue(diff.swaps().isEmpty());

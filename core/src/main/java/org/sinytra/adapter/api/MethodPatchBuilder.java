@@ -1,9 +1,10 @@
 package org.sinytra.adapter.api;
 
-import org.jetbrains.annotations.Nullable;
-import org.sinytra.adapter.model.param.MethodParameters;
-
 import java.util.function.UnaryOperator;
+
+import org.jetbrains.annotations.Nullable;
+
+import org.sinytra.adapter.model.param.MethodParameters;
 
 public interface MethodPatchBuilder {
     // Matching

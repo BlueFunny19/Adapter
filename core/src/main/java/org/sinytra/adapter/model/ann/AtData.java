@@ -1,7 +1,12 @@
 package org.sinytra.adapter.model.ann;
 
+import java.util.List;
+import java.util.Optional;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.spongepowered.asm.mixin.injection.At;
+
 import org.sinytra.adapter.model.MethodQualifier;
 import org.sinytra.adapter.model.config.MutablePropertyContainer;
 import org.sinytra.adapter.model.config.PropertyContainer;
@@ -9,17 +14,13 @@ import org.sinytra.adapter.model.config.PropertyContainerTemplate;
 import org.sinytra.adapter.model.config.PropertyKey;
 import org.sinytra.adapter.model.constant.MixinAnnotations;
 import org.sinytra.adapter.util.MixinBridge;
-import org.spongepowered.asm.mixin.injection.At;
-
-import java.util.List;
-import java.util.Optional;
 
 public class AtData extends AnnotationData {
     public static final PropertyContainerTemplate TEMPLATE = PropertyContainerTemplate.builder()
-        .require(Keys.VALUE)
-        .keys(Keys.TARGET, Keys.ORDINAL, Keys.SHIFT, Keys.BY, Keys.ARGS)
-        .addConstraint(AtData::validateInjectionPointType)
-        .build();
+            .require(Keys.VALUE)
+            .keys(Keys.TARGET, Keys.ORDINAL, Keys.SHIFT, Keys.BY, Keys.ARGS)
+            .addConstraint(AtData::validateInjectionPointType)
+            .build();
 
     private AtData(PropertyContainer properties) {
         super(MixinAnnotations.AT, properties);
@@ -98,8 +99,8 @@ public class AtData extends AnnotationData {
 
     private static boolean validateInjectionPointType(PropertyContainer container) {
         return container.getProperty(Keys.VALUE)
-            .map(MixinBridge::isKnownInjectionPointType)
-            .orElse(true);
+                .map(MixinBridge::isKnownInjectionPointType)
+                .orElse(true);
     }
 
     public static class Builder {
@@ -131,9 +132,9 @@ public class AtData extends AnnotationData {
     public static class Keys {
         public static final PropertyKey<String> VALUE = PropertyKey.create("value", String.class);
         public static final PropertyKey<String> TARGET = PropertyKey.<String>builder("target")
-            .parser((value, mapper) -> mapper.remap((String) value))
-            .serializable()
-            .build();
+                .parser((value, mapper) -> mapper.remap((String) value))
+                .serializable()
+                .build();
         public static final PropertyKey<Integer> ORDINAL = PropertyKey.create("ordinal", Integer.class);
         public static final PropertyKey<At.Shift> SHIFT = PropertyKey.create("shift", At.Shift.class);
         public static final PropertyKey<Integer> BY = PropertyKey.create("by", Integer.class);

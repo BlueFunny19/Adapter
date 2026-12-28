@@ -1,10 +1,11 @@
 package org.sinytra.adapter.model.config;
 
-import org.objectweb.asm.tree.AnnotationNode;
-import org.sinytra.adapter.model.ann.AnnotationHandle;
-
 import java.util.Map;
 import java.util.Optional;
+
+import org.objectweb.asm.tree.AnnotationNode;
+
+import org.sinytra.adapter.model.ann.AnnotationHandle;
 
 public interface PropertyContainer {
     boolean hasProperty(PropertyKey<?> key);

@@ -11,7 +11,8 @@ public class RelocationProcessor implements Processor {
     @Override
     public TxResult process(MixinContext context, Configuration dirty, Recipe recipe) {
         String destinationClass = dirty.getTargetClass();
-        if (recipe.clean().getTargetClass().equals(destinationClass)) return TxResult.PASS;
+        if (recipe.clean().getTargetClass().equals(destinationClass))
+            return TxResult.PASS;
 
         switch (RelocationSolver.solve(context, recipe, dirty)) {
             case RelocationSolver.Result.Solved(RelocationPlan.Move move) -> {

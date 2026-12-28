@@ -1,5 +1,8 @@
 package org.sinytra.adapter.pipeline.processor.signature;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.sinytra.adapter.model.config.Configuration;
 import org.sinytra.adapter.model.param.HandlerSignature;
 import org.sinytra.adapter.model.param.HandlerSignature.ParamSource;
@@ -7,9 +10,6 @@ import org.sinytra.adapter.pipeline.Recipe;
 import org.sinytra.adapter.pipeline.TxResult;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.pipeline.processor.Processor;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class SignatureProcessor implements Processor {
     private static final SignatureStep PARAMETERS = new ParametersStep();

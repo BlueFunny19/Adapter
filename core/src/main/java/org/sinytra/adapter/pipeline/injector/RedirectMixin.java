@@ -1,7 +1,18 @@
 package org.sinytra.adapter.pipeline.injector;
 
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CALL_OPERANDS;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CAPTURED_TARGET_ARGS;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.KEEP;
+import static org.sinytra.adapter.model.param.HandlerSignature.slot;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CAPTURED_PARAMS;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.LOCALS;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.METHOD_PARAMS;
+
+import java.util.List;
+
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
+
 import org.sinytra.adapter.analysis.method.MethodAnalyzer;
 import org.sinytra.adapter.model.MethodQualifier;
 import org.sinytra.adapter.model.TargetPair;
@@ -25,27 +36,16 @@ import org.sinytra.adapter.pipeline.resolver.Resolvers;
 import org.sinytra.adapter.pipeline.resolver.rewrite.InstanceofMakesRedirectRedundant;
 import org.sinytra.adapter.pipeline.resolver.rewrite.RewriteResolver;
 
-import java.util.List;
-
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CALL_OPERANDS;
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CAPTURED_TARGET_ARGS;
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.KEEP;
-import static org.sinytra.adapter.model.param.HandlerSignature.slot;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CAPTURED_PARAMS;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.LOCALS;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.METHOD_PARAMS;
-
 public class RedirectMixin extends AbstractMixinType {
     private static final PropertyContainerTemplate TEMPLATE = ConfigurationTemplates.MIXIN_AT.extend()
-        .pluralKeys(MixinKeys.TARGET_METHOD)
-        .build();
+            .pluralKeys(MixinKeys.TARGET_METHOD)
+            .build();
 
     private static final HandlerSignature SIGNATURE = HandlerSignature.of(
-        ValueSource.CALL_RETURN,
-        slot(METHOD_PARAMS, CALL_OPERANDS),
-        slot(CAPTURED_PARAMS, CAPTURED_TARGET_ARGS),
-        slot(LOCALS, KEEP)
-    );
+            ValueSource.CALL_RETURN,
+            slot(METHOD_PARAMS, CALL_OPERANDS),
+            slot(CAPTURED_PARAMS, CAPTURED_TARGET_ARGS),
+            slot(LOCALS, KEEP));
 
     public RedirectMixin() {
         super(TEMPLATE, MixinFlag.AT_TARGET_SENSITIVE, MixinFlag.ACCEPTS_INSTANCE);
@@ -58,8 +58,8 @@ public class RedirectMixin extends AbstractMixinType {
 
     @Override
     public TxResult preProcess(MixinContext context, MutableConfiguration clean, Resolvers resolvers) {
-        resolvers.
-            addBefore(InjectionPointResolver.class, new RewriteResolver(List.of(new InstanceofMakesRedirectRedundant())));
+        resolvers.addBefore(InjectionPointResolver.class,
+                new RewriteResolver(List.of(new InstanceofMakesRedirectRedundant())));
 
         if (clean.getAtData() == null)
             return TxResult.FAIL;
@@ -71,12 +71,15 @@ public class RedirectMixin extends AbstractMixinType {
                 return TxResult.FAIL;
 
             List<Type> methodParams = Parameters.getParameterTypes(context.methodNode().desc);
-            boolean isStatic = isStaticRedirect(context, targetDesc, methodParams, Parameters.getParameterTypes(targetDesc.desc()));
+            boolean isStatic = isStaticRedirect(context, targetDesc, methodParams,
+                    Parameters.getParameterTypes(targetDesc.desc()));
             if (!isStatic && methodParams.isEmpty())
                 return TxResult.FAIL;
             callTypes = Parameters.getCallOperandTypes(isStatic ? null : methodParams.getFirst(), targetDesc.desc());
         } else {
-            TargetPair cleanTarget = clean.getTargetMethod() != null ? context.cleanMethods().resolve(clean.getTargetMethod()) : null;
+            TargetPair cleanTarget = clean.getTargetMethod() != null
+                    ? context.cleanMethods().resolve(clean.getTargetMethod())
+                    : null;
             AbstractInsnNode insn = context.injections().resolveFirst(cleanTarget);
             RedirectedInsn redirected = insn != null ? RedirectedInsn.of(insn) : null;
             if (redirected == null)
@@ -85,16 +88,15 @@ public class RedirectMixin extends AbstractMixinType {
         }
 
         MethodParameters capturedMethodParams = MethodParameters.create(
-            Parameters.parse(context.methodNode(), callTypes.size(), -1),
-            List.of(ParamGroup.CAPTURED_PARAMS, ParamGroup.LOCALS)
-        );
+                Parameters.parse(context.methodNode(), callTypes.size(), -1),
+                List.of(ParamGroup.CAPTURED_PARAMS, ParamGroup.LOCALS));
 
         MethodParameters params = MethodParameters.builder()
-            .putTypes(METHOD_PARAMS, callTypes)
-            .putTypes(CAPTURED_PARAMS, capturedMethodParams.getTypes(CAPTURED_PARAMS))
-            .putTypes(LOCALS, capturedMethodParams.getTypes(LOCALS))
-            .putRemaining(capturedMethodParams)
-            .build();
+                .putTypes(METHOD_PARAMS, callTypes)
+                .putTypes(CAPTURED_PARAMS, capturedMethodParams.getTypes(CAPTURED_PARAMS))
+                .putTypes(LOCALS, capturedMethodParams.getTypes(LOCALS))
+                .putRemaining(capturedMethodParams)
+                .build();
 
         clean.setParameters(params);
 
@@ -109,7 +111,8 @@ public class RedirectMixin extends AbstractMixinType {
         return HandlerSignatures.apply(context, SIGNATURE, clean, dirty, recipe, null);
     }
 
-    private boolean isStaticRedirect(MixinContext context, MethodQualifier targetDesc, List<Type> methodParams, List<Type> callTypes) {
+    private boolean isStaticRedirect(MixinContext context, MethodQualifier targetDesc, List<Type> methodParams,
+            List<Type> callTypes) {
         TargetPair cleanTarget = context.cleanMethods().resolve(targetDesc);
         if (cleanTarget != null) {
             return MethodAnalyzer.isStatic(cleanTarget.methodNode());

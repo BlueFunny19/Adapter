@@ -1,6 +1,19 @@
 package org.sinytra.adapter.pipeline.manual;
 
+import static java.util.function.Predicate.isEqual;
+import static org.sinytra.adapter.model.config.key.ControlKeys.MIXIN_TYPE;
+import static org.sinytra.adapter.model.config.key.ControlKeys.TARGET_CLASS;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.BiConsumer;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
+
 import org.jetbrains.annotations.Nullable;
+
 import org.sinytra.adapter.api.MethodPatch;
 import org.sinytra.adapter.api.MethodPatchBuilder;
 import org.sinytra.adapter.api.MethodTransformer;
@@ -12,18 +25,6 @@ import org.sinytra.adapter.model.config.key.ControlKeys;
 import org.sinytra.adapter.model.config.key.MixinKeys;
 import org.sinytra.adapter.model.constant.MixinAnnotationConstants;
 import org.sinytra.adapter.model.param.MethodParameters;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.function.BiConsumer;
-import java.util.function.UnaryOperator;
-import java.util.stream.Stream;
-
-import static java.util.function.Predicate.isEqual;
-import static org.sinytra.adapter.model.config.key.ControlKeys.MIXIN_TYPE;
-import static org.sinytra.adapter.model.config.key.ControlKeys.TARGET_CLASS;
 
 public class MethodPatchBuilderImpl implements MethodPatchBuilder {
     private final ConfigurationMatcher.Builder matcher = ConfigurationMatcher.builder();
@@ -53,8 +54,8 @@ public class MethodPatchBuilderImpl implements MethodPatchBuilder {
     @Override
     public MethodPatchBuilder targetMethod(String... targets) {
         Stream.of(targets)
-            .map(t -> MethodQualifier.parse(t).orElseThrow())
-            .forEach(t -> this.matcher.match(MixinKeys.TARGET_METHOD, t::matches));
+                .map(t -> MethodQualifier.parse(t).orElseThrow())
+                .forEach(t -> this.matcher.match(MixinKeys.TARGET_METHOD, t::matches));
         return this;
     }
 
@@ -66,9 +67,8 @@ public class MethodPatchBuilderImpl implements MethodPatchBuilder {
 
     @Override
     public MethodPatchBuilder targetInjectionPoint(String value, @Nullable String target) {
-        this.matcher.match(MixinKeys.TARGET_AT, t ->
-            value.equals(t.getValue()) && Objects.equals(target, t.getTarget().orElse(null))
-        );
+        this.matcher.match(MixinKeys.TARGET_AT,
+                t -> value.equals(t.getValue()) && Objects.equals(target, t.getTarget().orElse(null)));
         return this;
     }
 
@@ -123,8 +123,10 @@ public class MethodPatchBuilderImpl implements MethodPatchBuilder {
     @Override
     public MethodPatchBuilder modifyInjectionPoint(String value, String target) {
         // Resolve dynamically to keep old values
-        this.configCompleter = this.configCompleter.andThen((clean, dirty) ->
-            dirty.setAtData(clean.getAtData() != null ? clean.getAtData().withValue(value).withTarget(target) : AtData.create(value, target)));
+        this.configCompleter = this.configCompleter.andThen((clean,
+                dirty) -> dirty.setAtData(clean.getAtData() != null
+                        ? clean.getAtData().withValue(value).withTarget(target)
+                        : AtData.create(value, target)));
         return this;
     }
 

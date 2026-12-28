@@ -1,9 +1,7 @@
 package org.sinytra.adapter.api;
 
 public enum PatchResult {
-    PASS,
-    APPLY,
-    COMPUTE_FRAMES;
+    PASS, APPLY, COMPUTE_FRAMES;
 
     public PatchResult or(PatchResult other) {
         if (this == PASS && other != PASS) {

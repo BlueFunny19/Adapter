@@ -1,11 +1,22 @@
 package org.sinytra.adapter.pipeline.injector;
 
-import org.sinytra.adapter.model.RelocationPlan;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CAPTURED_TARGET_ARGS;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.KEEP;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.VALUE;
+import static org.sinytra.adapter.model.param.HandlerSignature.slot;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CAPTURED_PARAMS;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.LOCALS;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.SINGLE_ANY;
+
+import java.util.List;
+
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.analysis.locals.LocalVariableLookup;
 import org.sinytra.adapter.api.TypeAdapter;
+import org.sinytra.adapter.model.RelocationPlan;
 import org.sinytra.adapter.model.TargetPair;
 import org.sinytra.adapter.model.config.Configuration;
 import org.sinytra.adapter.model.config.ConfigurationTemplates;
@@ -24,28 +35,17 @@ import org.sinytra.adapter.pipeline.resolver.Resolvers;
 import org.sinytra.adapter.pipeline.resolver.rewrite.RewriteResolver;
 import org.sinytra.adapter.pipeline.resolver.rewrite.ShiftedVariableToExpression;
 
-import java.util.List;
-
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CAPTURED_TARGET_ARGS;
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.KEEP;
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.VALUE;
-import static org.sinytra.adapter.model.param.HandlerSignature.slot;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CAPTURED_PARAMS;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.LOCALS;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.SINGLE_ANY;
-
 public class ModifyVariableMixin extends AbstractMixinType {
     private static final PropertyContainerTemplate TEMPLATE = ConfigurationTemplates.MIXIN_AT.extend()
-        .keys(MixinKeys.ARGS_ONLY, MixinKeys.ORDINAL, MixinKeys.INDEX, MixinKeys.SLICE)
-        .pluralKeys(MixinKeys.TARGET_METHOD)
-        .build();
+            .keys(MixinKeys.ARGS_ONLY, MixinKeys.ORDINAL, MixinKeys.INDEX, MixinKeys.SLICE)
+            .pluralKeys(MixinKeys.TARGET_METHOD)
+            .build();
 
     private static final HandlerSignature SIGNATURE = HandlerSignature.of(
-        ValueSource.VARIABLE,
-        slot(SINGLE_ANY, VALUE),
-        slot(CAPTURED_PARAMS, CAPTURED_TARGET_ARGS),
-        slot(LOCALS, KEEP)
-    );
+            ValueSource.VARIABLE,
+            slot(SINGLE_ANY, VALUE),
+            slot(CAPTURED_PARAMS, CAPTURED_TARGET_ARGS),
+            slot(LOCALS, KEEP));
 
     public ModifyVariableMixin() {
         super(TEMPLATE, MixinFlag.TARGETS_VARIABLE);
@@ -64,8 +64,9 @@ public class ModifyVariableMixin extends AbstractMixinType {
     @Override
     public TxResult preProcess(MixinContext context, MutableConfiguration clean, Resolvers resolvers) {
         resolvers
-            .addBefore(InjectionPointResolver.class, new RewriteResolver(List.of(new ShiftedVariableToExpression())))
-            .addAfter(InjectionPointResolver.class, new LocalResolver());
+                .addBefore(InjectionPointResolver.class,
+                        new RewriteResolver(List.of(new ShiftedVariableToExpression())))
+                .addAfter(InjectionPointResolver.class, new LocalResolver());
 
         clean.setParameters(SIGNATURE.parse(context.methodNode()));
 
@@ -115,15 +116,18 @@ public class ModifyVariableMixin extends AbstractMixinType {
         // Ensure variable at index has the correct type
         if (config.hasProperty(MixinKeys.INDEX)) {
             TargetPair targetPair = context.dirtyMethods().resolve(config.getTargetMethod());
-            if (targetPair == null) return false;
+            if (targetPair == null)
+                return false;
             MethodNode target = targetPair.methodNode();
 
             Integer index = config.getProperty(MixinKeys.INDEX).orElseThrow();
             LocalVariableLookup lookup = LocalVariableLookup.of(target);
-            if (lookup == null) return false;
+            if (lookup == null)
+                return false;
 
             LocalVariableNode node = lookup.getByIndexOrNull(index);
-            if (node == null) return false;
+            if (node == null)
+                return false;
 
             Type expectedType = config.getReturnType();
             Type actualType = Type.getType(node.desc);

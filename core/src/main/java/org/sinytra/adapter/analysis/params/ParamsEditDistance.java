@@ -1,15 +1,16 @@
 package org.sinytra.adapter.analysis.params;
 
-import org.objectweb.asm.Type;
-import org.objectweb.asm.tree.LocalVariableNode;
-import org.objectweb.asm.tree.MethodNode;
-import org.sinytra.adapter.analysis.locals.LocalVariableLookup;
-import org.sinytra.adapter.util.GeneratedVariables;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.LocalVariableNode;
+import org.objectweb.asm.tree.MethodNode;
+
+import org.sinytra.adapter.analysis.locals.LocalVariableLookup;
+import org.sinytra.adapter.util.GeneratedVariables;
 
 /**
  * Diffs two parameter lists by weighted edit distance with swaps (Damerau-Levenshtein distance)
@@ -23,10 +24,7 @@ public final class ParamsEditDistance {
     private static final int OTHER_NAME = 1;
 
     private enum Operation {
-        MATCH,
-        DELETE,
-        INSERT,
-        SWAP
+        MATCH, DELETE, INSERT, SWAP
     }
 
     private record Step(Operation op, int clean, int dirty, int swapClean, int swapDirty) {
@@ -113,15 +111,14 @@ public final class ParamsEditDistance {
     }
 
     private static int getSwapCost(List<Param> clean, List<Param> dirty, TypeRelation relation, int[][] costs,
-                                   int cleanLate, int dirtyLate, int cleanEarly, int dirtyEarly
-    ) {
+            int cleanLate, int dirtyLate, int cleanEarly, int dirtyEarly) {
         // Turn the parameters before the swapped two into each other
         int before = costs[cleanEarly - 1][dirtyEarly - 1];
         // Delete the clean parameters between swapped params and insert the dirty ones
         int between = (cleanLate - cleanEarly - 1) * DELETE + (dirtyLate - dirtyEarly - 1) * INSERT;
         // The earlier clean parameter takes the later dirty position and the later one the earlier position
         int exchanged = getMatchCost(clean.get(cleanEarly - 1), dirty.get(dirtyLate - 1), relation)
-            + getMatchCost(clean.get(cleanLate - 1), dirty.get(dirtyEarly - 1), relation);
+                + getMatchCost(clean.get(cleanLate - 1), dirty.get(dirtyEarly - 1), relation);
         return before + between + exchanged + SWAP;
     }
 
@@ -187,13 +184,13 @@ public final class ParamsEditDistance {
             if (step.op() == Operation.DELETE) {
                 Type type = clean.get(step.clean()).type();
                 insertions.stream()
-                    .filter(j -> dirty.get(j).type().equals(type))
-                    .findFirst()
-                    .ifPresent(j -> {
-                        insertions.remove(j);
-                        targets[step.clean()] = j;
-                        moved.add(step.clean());
-                    });
+                        .filter(j -> dirty.get(j).type().equals(type))
+                        .findFirst()
+                        .ifPresent(j -> {
+                            insertions.remove(j);
+                            targets[step.clean()] = j;
+                            moved.add(step.clean());
+                        });
             }
         }
 
@@ -258,7 +255,9 @@ public final class ParamsEditDistance {
             case CONVERTIBLE -> CONVERTIBLE;
             case UNRELATED -> UNRELATED;
         };
-        return clean.name() != null && dirty.name() != null && !clean.name().equals(dirty.name()) ? cost + OTHER_NAME : cost;
+        return clean.name() != null && dirty.name() != null && !clean.name().equals(dirty.name())
+                ? cost + OTHER_NAME
+                : cost;
     }
 
     private static int getIndexOfTarget(List<Slot> state, int target) {

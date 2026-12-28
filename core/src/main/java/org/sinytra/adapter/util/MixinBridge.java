@@ -1,5 +1,19 @@
 package org.sinytra.adapter.util;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.invoke.VarHandle;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import com.mojang.logging.LogUtils;
@@ -11,8 +25,6 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodNode;
-import org.sinytra.adapter.api.PatchEnvironment;
-import org.sinytra.adapter.api.RefmapHolder;
 import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.FabricUtil;
 import org.spongepowered.asm.mixin.MixinEnvironment;
@@ -49,19 +61,8 @@ import org.spongepowered.asm.util.Locals;
 import org.spongepowered.asm.util.asm.IAnnotationHandle;
 import sun.misc.Unsafe;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
-import java.lang.invoke.VarHandle;
-import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import org.sinytra.adapter.api.PatchEnvironment;
+import org.sinytra.adapter.api.RefmapHolder;
 
 public final class MixinBridge {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -83,28 +84,42 @@ public final class MixinBridge {
             theUnsafe.setAccessible(true);
             UNSAFE = (Unsafe) theUnsafe.get(null);
             Field hackfield = MethodHandles.Lookup.class.getDeclaredField("IMPL_LOOKUP");
-            TRUSTED_LOOKUP = (MethodHandles.Lookup) UNSAFE.getObject(UNSAFE.staticFieldBase(hackfield), UNSAFE.staticFieldOffset(hackfield));
+            TRUSTED_LOOKUP = (MethodHandles.Lookup) UNSAFE.getObject(UNSAFE.staticFieldBase(hackfield),
+                    UNSAFE.staticFieldOffset(hackfield));
 
-            TARGET_CTR = MethodHandles.privateLookupIn(Target.class, MethodHandles.lookup()).findConstructor(Target.class, MethodType.methodType(void.class, ClassInfo.class, ClassNode.class, MethodNode.class));
+            TARGET_CTR = MethodHandles.privateLookupIn(Target.class, MethodHandles.lookup()).findConstructor(
+                    Target.class,
+                    MethodType.methodType(void.class, ClassInfo.class, ClassNode.class, MethodNode.class));
 
-            LOCAL_VARIABLE_INJECTION_POINT_CLASS = Class.forName("org.spongepowered.asm.mixin.injection.modify.ModifyVariableInjector$LocalVariableInjectionPoint");
-            ANNOTATED_METHOD_INFO_CONTEXT = TRUSTED_LOOKUP.findVarHandle(AnnotatedMethodInfo.class, "context", IMixinContext.class);
-            INJECTION_POINT_TYPES = MethodHandles.privateLookupIn(InjectionPoint.class, MethodHandles.lookup()).findStaticVarHandle(InjectionPoint.class, "types", Map.class);
-            LOCAL_VARIABLE_INJECTION_POINT_FIND = MethodHandles.privateLookupIn(LOCAL_VARIABLE_INJECTION_POINT_CLASS, MethodHandles.lookup()).findVirtual(LOCAL_VARIABLE_INJECTION_POINT_CLASS, "find", MethodType.methodType(boolean.class, InjectionInfo.class, InsnList.class, Collection.class, Target.class));
+            LOCAL_VARIABLE_INJECTION_POINT_CLASS = Class.forName(
+                    "org.spongepowered.asm.mixin.injection.modify.ModifyVariableInjector$LocalVariableInjectionPoint");
+            ANNOTATED_METHOD_INFO_CONTEXT = TRUSTED_LOOKUP.findVarHandle(AnnotatedMethodInfo.class, "context",
+                    IMixinContext.class);
+            INJECTION_POINT_TYPES = MethodHandles.privateLookupIn(InjectionPoint.class, MethodHandles.lookup())
+                    .findStaticVarHandle(InjectionPoint.class, "types", Map.class);
+            LOCAL_VARIABLE_INJECTION_POINT_FIND = MethodHandles
+                    .privateLookupIn(LOCAL_VARIABLE_INJECTION_POINT_CLASS, MethodHandles.lookup())
+                    .findVirtual(LOCAL_VARIABLE_INJECTION_POINT_CLASS, "find", MethodType.methodType(boolean.class,
+                            InjectionInfo.class, InsnList.class, Collection.class, Target.class));
         } catch (Throwable t) {
             throw new RuntimeException(t);
         }
     }
 
-    public static Session session(String mixinClass, MethodNode mixinMethod, ClassNode targetClass, MethodNode targetMethod, PatchEnvironment environment) {
-        return session(mixinClass, mixinMethod, targetClass, targetMethod, environment.refmapHolder(), environment.fabricLVTCompatibility());
+    public static Session session(String mixinClass, MethodNode mixinMethod, ClassNode targetClass,
+            MethodNode targetMethod, PatchEnvironment environment) {
+        return session(mixinClass, mixinMethod, targetClass, targetMethod, environment.refmapHolder(),
+                environment.fabricLVTCompatibility());
     }
 
-    public static Session session(String mixinClass, MethodNode mixinMethod, ClassNode targetClass, MethodNode targetMethod, RefmapHolder refmapHolder, int lvtCompatibility) {
-        return new Session(new ClassMixinContext(mixinClass, targetClass.name, refmapHolder, lvtCompatibility), mixinMethod, targetClass, targetMethod, lvtCompatibility);
+    public static Session session(String mixinClass, MethodNode mixinMethod, ClassNode targetClass,
+            MethodNode targetMethod, RefmapHolder refmapHolder, int lvtCompatibility) {
+        return new Session(new ClassMixinContext(mixinClass, targetClass.name, refmapHolder, lvtCompatibility),
+                mixinMethod, targetClass, targetMethod, lvtCompatibility);
     }
 
-    public static LocalVariableNode[] getLocalsAt(ClassNode targetClass, MethodNode targetMethod, AbstractInsnNode insn, int lvtCompatLevel) {
+    public static LocalVariableNode[] getLocalsAt(ClassNode targetClass, MethodNode targetMethod, AbstractInsnNode insn,
+            int lvtCompatLevel) {
         // Synchronize to avoid issues in mixin. This is necessary.
         synchronized (LOCALS_LOCK) {
             return Locals.getLocalsAt(targetClass, targetMethod, insn, lvtCompatLevel);
@@ -113,7 +128,8 @@ public final class MixinBridge {
 
     @SuppressWarnings("unchecked")
     public static boolean isKnownInjectionPointType(String value) {
-        Map<String, Class<? extends InjectionPoint>> types = (Map<String, Class<? extends InjectionPoint>>) INJECTION_POINT_TYPES.get();
+        Map<String, Class<? extends InjectionPoint>> types = (Map<String, Class<? extends InjectionPoint>>) INJECTION_POINT_TYPES
+                .get();
         return types.containsKey(value.toUpperCase(Locale.ROOT)) || value.matches(CLS_REGEX);
     }
 
@@ -126,7 +142,8 @@ public final class MixinBridge {
     @Nullable
     public static String getGroupName(MethodNode method) {
         AnnotationNode node = Annotations.getInvisible(method, Group.class);
-        if (node == null) return null;
+        if (node == null)
+            return null;
 
         String name = Annotations.getValue(node, "name");
         return name == null || name.isEmpty() ? null : name;
@@ -138,21 +155,23 @@ public final class MixinBridge {
 
         for (MethodNode method : methods) {
             InjectorGroupInfo info = infos.parseGroup(method, "default");
-            if (info.isDefault() || info.getName().equals("default")) continue;
+            if (info.isDefault() || info.getName().equals("default"))
+                continue;
 
             members.put(info.getName(), method);
         }
 
         List<InjectorGroup> groups = new ArrayList<>();
-        members.asMap().forEach((name, mems) ->
-            groups.add(new InjectorGroup(name, List.copyOf(mems), infos.forName(name).getMinRequired())));
+        members.asMap().forEach((name, mems) -> groups
+                .add(new InjectorGroup(name, List.copyOf(mems), infos.forName(name).getMinRequired())));
         return groups;
     }
 
     public record InjectorGroup(String name, List<MethodNode> members, int minRequired) {
     }
 
-    public record MemberSelector(@Nullable String owner, @Nullable String name, @Nullable String desc, int maxMatches, boolean field) {
+    public record MemberSelector(@Nullable String owner, @Nullable String name, @Nullable String desc, int maxMatches,
+            boolean field) {
     }
 
     @Nullable
@@ -163,7 +182,8 @@ public final class MixinBridge {
         }
         try {
             MemberInfo info = MemberInfo.parse(selector, null).validate();
-            return new MemberSelector(info.getOwner(), info.getName(), info.getDesc(), info.getMaxMatchCount(), info.isField());
+            return new MemberSelector(info.getOwner(), info.getName(), info.getDesc(), info.getMaxMatchCount(),
+                    info.isField());
         } catch (InvalidSelectorException e) {
             return null;
         }
@@ -181,7 +201,8 @@ public final class MixinBridge {
         @Nullable
         private Target target;
 
-        private Session(IMixinContext mixinContext, MethodNode mixinMethod, ClassNode targetClass, MethodNode targetMethod, int lvtCompatibility) {
+        private Session(IMixinContext mixinContext, MethodNode mixinMethod, ClassNode targetClass,
+                MethodNode targetMethod, int lvtCompatibility) {
             this.mixinContext = mixinContext;
             this.lvtCompatibility = lvtCompatibility;
             this.mixinMethod = mixinMethod;
@@ -189,7 +210,8 @@ public final class MixinBridge {
             this.targetMethod = targetMethod;
         }
 
-        public List<AbstractInsnNode> findInjectionPoint(AnnotationNode parent, AnnotationNode at, @Nullable AnnotationNode slice) {
+        public List<AbstractInsnNode> findInjectionPoint(AnnotationNode parent, AnnotationNode at,
+                @Nullable AnnotationNode slice) {
             try {
                 InjectionPoint point = InjectionPoint.parse(this.mixinContext, this.mixinMethod, parent, at);
                 return find(point, parent, slice);
@@ -199,7 +221,8 @@ public final class MixinBridge {
             }
         }
 
-        public List<AbstractInsnNode> findConstant(AnnotationNode constant, String returnDesc, @Nullable AnnotationNode slice) {
+        public List<AbstractInsnNode> findConstant(AnnotationNode constant, String returnDesc,
+                @Nullable AnnotationNode slice) {
             try {
                 return find(new BeforeConstant(this.mixinContext, constant, returnDesc), null, slice);
             } catch (Throwable e) {
@@ -236,19 +259,23 @@ public final class MixinBridge {
         }
 
         private LocalVariableDiscriminator.Context localsContext(Type type, boolean argsOnly, AbstractInsnNode insn) {
-            InjectionInfo injectionInfo = createInjectionInfo(CallbackInjectionInfo.class, this.mixinContext, this.lvtCompatibility);
+            InjectionInfo injectionInfo = createInjectionInfo(CallbackInjectionInfo.class, this.mixinContext,
+                    this.lvtCompatibility);
             // The context reads the locals through Locals.getLocalsAt, which isn't thread safe
             synchronized (LOCALS_LOCK) {
                 return new LocalVariableDiscriminator.Context(injectionInfo, type, argsOnly, target(), insn);
             }
         }
 
-        private List<AbstractInsnNode> find(InjectionPoint point, @Nullable AnnotationNode parent, @Nullable AnnotationNode slice) throws Throwable {
+        private List<AbstractInsnNode> find(InjectionPoint point, @Nullable AnnotationNode parent,
+                @Nullable AnnotationNode slice) throws Throwable {
             List<AbstractInsnNode> targetInsns = new ArrayList<>();
             if (LOCAL_VARIABLE_INJECTION_POINT_CLASS.isInstance(point)) {
                 // Local variable injection points need a ModifyVariable injector, and always search the whole method
-                InjectionInfo info = createInjectionInfo(ModifyVariableInjectionInfo.class, this.mixinContext, this.lvtCompatibility);
-                LOCAL_VARIABLE_INJECTION_POINT_FIND.invoke(point, info, this.targetMethod.instructions, targetInsns, target());
+                InjectionInfo info = createInjectionInfo(ModifyVariableInjectionInfo.class, this.mixinContext,
+                        this.lvtCompatibility);
+                LOCAL_VARIABLE_INJECTION_POINT_FIND.invoke(point, info, this.targetMethod.instructions, targetInsns,
+                        target());
             } else {
                 InsnList instructions = slice != null ? slice(slice) : new InsnListEx(target());
                 if (parent != null && point.getClass().getName().equals(EXPRESSION_POINT_CLASS)) {
@@ -265,8 +292,8 @@ public final class MixinBridge {
                 ClassInfo info = ClassInfo.forName(this.targetClass.name);
                 try {
                     this.target = info != null && this.targetMethod.name.equals("<init>")
-                        ? new Constructor(info, this.targetClass, this.targetMethod)
-                        : (Target) TARGET_CTR.invoke(info, this.targetClass, this.targetMethod);
+                            ? new Constructor(info, this.targetClass, this.targetMethod)
+                            : (Target) TARGET_CTR.invoke(info, this.targetClass, this.targetMethod);
                 } catch (Throwable t) {
                     throw new RuntimeException(t);
                 }
@@ -279,40 +306,55 @@ public final class MixinBridge {
         private static final Object LOCK = new Object();
         private static final String MIN_VERSION = "0.5.0";
         private static final Map<String, String> INJECTION_INFOS = Map.ofEntries(
-            Map.entry("Lorg/spongepowered/asm/mixin/injection/Inject;", "org.spongepowered.asm.mixin.injection.struct.CallbackInjectionInfo"),
-            Map.entry("Lorg/spongepowered/asm/mixin/injection/ModifyArg;", "org.spongepowered.asm.mixin.injection.struct.ModifyArgInjectionInfo"),
-            Map.entry("Lorg/spongepowered/asm/mixin/injection/ModifyArgs;", "org.spongepowered.asm.mixin.injection.struct.ModifyArgsInjectionInfo"),
-            Map.entry("Lorg/spongepowered/asm/mixin/injection/ModifyConstant;", "org.spongepowered.asm.mixin.injection.struct.ModifyConstantInjectionInfo"),
-            Map.entry("Lorg/spongepowered/asm/mixin/injection/ModifyVariable;", "org.spongepowered.asm.mixin.injection.struct.ModifyVariableInjectionInfo"),
-            Map.entry("Lorg/spongepowered/asm/mixin/injection/Redirect;", "org.spongepowered.asm.mixin.injection.struct.RedirectInjectionInfo"),
-            Map.entry("Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;", "com.llamalad7.mixinextras.injector.ModifyExpressionValueInjectionInfo"),
-            Map.entry("Lcom/llamalad7/mixinextras/injector/ModifyReceiver;", "com.llamalad7.mixinextras.injector.ModifyReceiverInjectionInfo"),
-            Map.entry("Lcom/llamalad7/mixinextras/injector/ModifyReturnValue;", "com.llamalad7.mixinextras.injector.ModifyReturnValueInjectionInfo"),
-            Map.entry("Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;", "com.llamalad7.mixinextras.injector.wrapoperation.WrapOperationInjectionInfo"),
-            Map.entry("Lcom/llamalad7/mixinextras/injector/WrapWithCondition;", "com.llamalad7.mixinextras.injector.v2.WrapWithConditionInjectionInfo"),
-            Map.entry("Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;", "com.llamalad7.mixinextras.injector.v2.WrapWithConditionInjectionInfo")
-        );
+                Map.entry("Lorg/spongepowered/asm/mixin/injection/Inject;",
+                        "org.spongepowered.asm.mixin.injection.struct.CallbackInjectionInfo"),
+                Map.entry("Lorg/spongepowered/asm/mixin/injection/ModifyArg;",
+                        "org.spongepowered.asm.mixin.injection.struct.ModifyArgInjectionInfo"),
+                Map.entry("Lorg/spongepowered/asm/mixin/injection/ModifyArgs;",
+                        "org.spongepowered.asm.mixin.injection.struct.ModifyArgsInjectionInfo"),
+                Map.entry("Lorg/spongepowered/asm/mixin/injection/ModifyConstant;",
+                        "org.spongepowered.asm.mixin.injection.struct.ModifyConstantInjectionInfo"),
+                Map.entry("Lorg/spongepowered/asm/mixin/injection/ModifyVariable;",
+                        "org.spongepowered.asm.mixin.injection.struct.ModifyVariableInjectionInfo"),
+                Map.entry("Lorg/spongepowered/asm/mixin/injection/Redirect;",
+                        "org.spongepowered.asm.mixin.injection.struct.RedirectInjectionInfo"),
+                Map.entry("Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;",
+                        "com.llamalad7.mixinextras.injector.ModifyExpressionValueInjectionInfo"),
+                Map.entry("Lcom/llamalad7/mixinextras/injector/ModifyReceiver;",
+                        "com.llamalad7.mixinextras.injector.ModifyReceiverInjectionInfo"),
+                Map.entry("Lcom/llamalad7/mixinextras/injector/ModifyReturnValue;",
+                        "com.llamalad7.mixinextras.injector.ModifyReturnValueInjectionInfo"),
+                Map.entry("Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
+                        "com.llamalad7.mixinextras.injector.wrapoperation.WrapOperationInjectionInfo"),
+                Map.entry("Lcom/llamalad7/mixinextras/injector/WrapWithCondition;",
+                        "com.llamalad7.mixinextras.injector.v2.WrapWithConditionInjectionInfo"),
+                Map.entry("Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;",
+                        "com.llamalad7.mixinextras.injector.v2.WrapWithConditionInjectionInfo"));
         private static final VarHandle INFO_METHOD;
         private static final VarHandle INFO_ANNOTATION;
         private static final VarHandle INFO_CLASS_NODE;
         private static final Map<Class<?>, Handles> HANDLES = new ConcurrentHashMap<>();
 
-        private record Handles(VarHandle currentInfo, VarHandle currentTargets, Map<String, Class<? extends InjectionInfo>> injectionInfos) {
+        private record Handles(VarHandle currentInfo, VarHandle currentTargets,
+                Map<String, Class<? extends InjectionInfo>> injectionInfos) {
         }
 
         static {
             try {
                 INFO_METHOD = TRUSTED_LOOKUP.findVarHandle(AnnotatedMethodInfo.class, "method", MethodNode.class);
-                INFO_ANNOTATION = TRUSTED_LOOKUP.findVarHandle(AnnotatedMethodInfo.class, "annotation", AnnotationNode.class);
+                INFO_ANNOTATION = TRUSTED_LOOKUP.findVarHandle(AnnotatedMethodInfo.class, "annotation",
+                        AnnotationNode.class);
                 INFO_CLASS_NODE = TRUSTED_LOOKUP.findVarHandle(SpecialMethodInfo.class, "classNode", ClassNode.class);
             } catch (ReflectiveOperationException e) {
                 throw new RuntimeException(e);
             }
         }
 
-        public static void find(Session session, InjectionPoint point, AnnotationNode parent, InsnList instructions, List<AbstractInsnNode> found) {
+        public static void find(Session session, InjectionPoint point, AnnotationNode parent, InsnList instructions,
+                List<AbstractInsnNode> found) {
             Handles handles = HANDLES.computeIfAbsent(point.getClass(), Expressions::createHandles);
-            Class<? extends InjectionInfo> infoType = handles.injectionInfos().getOrDefault(parent.desc, CallbackInjectionInfo.class);
+            Class<? extends InjectionInfo> infoType = handles.injectionInfos().getOrDefault(parent.desc,
+                    CallbackInjectionInfo.class);
             InjectionInfo info = createInjectionInfo(infoType, session.mixinContext, session.lvtCompatibility);
             INFO_METHOD.set(info, session.mixinMethod);
             INFO_ANNOTATION.set(info, parent);
@@ -337,8 +379,10 @@ public final class MixinBridge {
                 ClassLoader loader = pointClass.getClassLoader();
                 Class<?> configUtils = Class.forName("com.llamalad7.mixinextras.utils.MixinConfigUtils", true, loader);
                 Class<?> config = Class.forName("com.llamalad7.mixinextras.config.MixinExtrasConfig", true, loader);
-                Map<String, Object> configs = (Map<String, Object>) TRUSTED_LOOKUP.unreflectVarHandle(configUtils.getDeclaredField("CONFIG_CACHE")).get();
-                Object declared = config.getConstructor(String.class, config, String.class).newInstance(CONFIG_NAME, null, MIN_VERSION);
+                Map<String, Object> configs = (Map<String, Object>) TRUSTED_LOOKUP
+                        .unreflectVarHandle(configUtils.getDeclaredField("CONFIG_CACHE")).get();
+                Object declared = config.getConstructor(String.class, config, String.class).newInstance(CONFIG_NAME,
+                        null, MIN_VERSION);
                 synchronized (configs) {
                     configs.putIfAbsent(CONFIG_NAME, declared);
                 }
@@ -346,22 +390,23 @@ public final class MixinBridge {
                 Map<String, Class<? extends InjectionInfo>> injectionInfos = new HashMap<>();
                 for (Map.Entry<String, String> entry : INJECTION_INFOS.entrySet()) {
                     try {
-                        injectionInfos.put(entry.getKey(), (Class<? extends InjectionInfo>) Class.forName(entry.getValue(), false, loader));
+                        injectionInfos.put(entry.getKey(),
+                                (Class<? extends InjectionInfo>) Class.forName(entry.getValue(), false, loader));
                     } catch (ClassNotFoundException ignored) {
                     }
                 }
                 return new Handles(
-                    TRUSTED_LOOKUP.unreflectVarHandle(pointClass.getDeclaredField("CURRENT_INFO")),
-                    TRUSTED_LOOKUP.unreflectVarHandle(pointClass.getDeclaredField("CURRENT_TARGETS")),
-                    injectionInfos
-                );
+                        TRUSTED_LOOKUP.unreflectVarHandle(pointClass.getDeclaredField("CURRENT_INFO")),
+                        TRUSTED_LOOKUP.unreflectVarHandle(pointClass.getDeclaredField("CURRENT_TARGETS")),
+                        injectionInfos);
             } catch (ReflectiveOperationException e) {
                 throw new RuntimeException(e);
             }
         }
     }
 
-    private static InjectionInfo createInjectionInfo(Class<? extends InjectionInfo> type, IMixinContext mixinContext, int lvtCompatibility) {
+    private static InjectionInfo createInjectionInfo(Class<? extends InjectionInfo> type, IMixinContext mixinContext,
+            int lvtCompatibility) {
         try {
             InjectionInfo info = (InjectionInfo) UNSAFE.allocateInstance(type);
             ANNOTATED_METHOD_INFO_CONTEXT.set(info, mixinContext);
@@ -387,15 +432,17 @@ public final class MixinBridge {
                 Class<?> mixinInfo = Class.forName("org.spongepowered.asm.mixin.transformer.MixinInfo");
                 Class<?> mixinConfig = Class.forName("org.spongepowered.asm.mixin.transformer.MixinConfig");
                 handles = new VarHandle[]{
-                    TRUSTED_LOOKUP.findVarHandle(SpecialMethodInfo.class, "mixin", targetContext),
-                    TRUSTED_LOOKUP.findVarHandle(targetContext, "mixin", mixinInfo),
-                    TRUSTED_LOOKUP.findVarHandle(mixinInfo, "parent", mixinConfig),
-                    TRUSTED_LOOKUP.findVarHandle(mixinConfig, "decorations", Map.class),
-                    TRUSTED_LOOKUP.findVarHandle(mixinConfig, "name", String.class)
+                        TRUSTED_LOOKUP.findVarHandle(SpecialMethodInfo.class, "mixin", targetContext),
+                        TRUSTED_LOOKUP.findVarHandle(targetContext, "mixin", mixinInfo),
+                        TRUSTED_LOOKUP.findVarHandle(mixinInfo, "parent", mixinConfig),
+                        TRUSTED_LOOKUP.findVarHandle(mixinConfig, "decorations", Map.class),
+                        TRUSTED_LOOKUP.findVarHandle(mixinConfig, "name", String.class)
                 };
                 classes = new Class<?>[]{targetContext, mixinInfo, mixinConfig};
             } catch (Throwable t) {
-                LOGGER.debug("Mixin target contexts are unavailable, local variable compatibility uses the selector context", t);
+                LOGGER.debug(
+                        "Mixin target contexts are unavailable, local variable compatibility uses the selector context",
+                        t);
             }
             HANDLES = handles;
             CLASSES = classes;
@@ -518,7 +565,8 @@ public final class MixinBridge {
         private final ReferenceRemapper referenceRemapper;
         private final IMixinInfo mixinInfo;
 
-        public ClassMixinContext(String className, String targetClass, RefmapHolder refmapHolder, int lvtCompatibility) {
+        public ClassMixinContext(String className, String targetClass, RefmapHolder refmapHolder,
+                int lvtCompatibility) {
             this.className = className;
             this.targetClass = targetClass;
             this.referenceRemapper = new ReferenceRemapper(refmapHolder);

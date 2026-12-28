@@ -1,18 +1,19 @@
 package org.sinytra.adapter.analysis.injection;
 
 import org.jetbrains.annotations.Nullable;
+
 import org.sinytra.adapter.model.ann.AtData;
 import org.sinytra.adapter.model.ann.ConstantData;
 
 public final class InjectionQuery {
     public enum Source {
-        /// The mixin's own @At
+        /** The mixin's own {@code @At}. */
         CURRENT,
-        /// The supplied @At
+        /** The supplied {@code @At}. */
         AT,
-        /// The supplied @At within the mixin's slice
+        /** The supplied {@code @At} within the mixin's slice. */
         SLICE_BOUNDARY,
-        /// The mixin's @Constant or the supplied one
+        /** The mixin's {@code @Constant} or the supplied one. */
         CONSTANT
     }
 
@@ -24,7 +25,8 @@ public final class InjectionQuery {
     private final boolean keepShift;
     private final boolean ignoreSlice;
 
-    private InjectionQuery(Source source, @Nullable AtData at, @Nullable ConstantData constant, boolean keepShift, boolean ignoreSlice) {
+    private InjectionQuery(Source source, @Nullable AtData at, @Nullable ConstantData constant, boolean keepShift,
+            boolean ignoreSlice) {
         this.source = source;
         this.at = at;
         this.constant = constant;
@@ -57,7 +59,6 @@ public final class InjectionQuery {
         return new InjectionQuery(Source.CONSTANT, null, constant, false, false);
     }
 
-
     /// {@return this query with the injection point's shift applied}
     public InjectionQuery keepingShift() {
         return new InjectionQuery(this.source, this.at, this.constant, true, this.ignoreSlice);
@@ -81,7 +82,6 @@ public final class InjectionQuery {
     public ConstantData constantData() {
         return this.constant;
     }
-
 
     public boolean keepShift() {
         return this.keepShift;

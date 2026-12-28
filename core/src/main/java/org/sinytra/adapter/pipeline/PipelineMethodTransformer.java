@@ -1,10 +1,18 @@
 package org.sinytra.adapter.pipeline;
 
+import static org.sinytra.adapter.util.AdapterUtil.MIXINPATCH;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+
 import com.mojang.logging.LogUtils;
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.slf4j.Logger;
+
 import org.sinytra.adapter.analysis.injection.InjectionQuery;
 import org.sinytra.adapter.api.AuditTrail;
 import org.sinytra.adapter.api.MethodPatch;
@@ -27,13 +35,6 @@ import org.sinytra.adapter.pipeline.processor.Processors;
 import org.sinytra.adapter.pipeline.resolver.InjectionPointResolver;
 import org.sinytra.adapter.pipeline.resolver.Resolver;
 import org.sinytra.adapter.pipeline.resolver.Resolvers;
-import org.slf4j.Logger;
-
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
-
-import static org.sinytra.adapter.util.AdapterUtil.MIXINPATCH;
 
 public class PipelineMethodTransformer implements MethodTransformer {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -54,17 +55,19 @@ public class PipelineMethodTransformer implements MethodTransformer {
 
     public PatchResult apply(MixinContext context, Configuration config) {
         TargetPair cleanTarget = context.cleanMethods().resolve(config.getTargetMethod());
-        if (cleanTarget == null) return PatchResult.PASS;
+        if (cleanTarget == null)
+            return PatchResult.PASS;
 
         TargetPair dirtyTarget = context.dirtyMethods().resolve(config.getTargetMethod());
-        if (!this.patchResolver.matches(config) && !failsDirtyInjectionCheck(context, config, dirtyTarget) && hasValidSlice(context, config, dirtyTarget)
-            && !selectsShiftedInsn(context, config, cleanTarget, dirtyTarget)
-        ) {
+        if (!this.patchResolver.matches(config) && !failsDirtyInjectionCheck(context, config, dirtyTarget)
+                && hasValidSlice(context, config, dirtyTarget)
+                && !selectsShiftedInsn(context, config, cleanTarget, dirtyTarget)) {
             if (dirtyTarget != null && !this.patchesOnly) {
                 try {
                     AppliedLocalsCheck.check(this, context, cleanTarget, dirtyTarget);
                 } catch (Exception e) {
-                    LOGGER.debug(MIXINPATCH, "Failed to check the local selectors of applying mixin {}", context.getMixinId(), e);
+                    LOGGER.debug(MIXINPATCH, "Failed to check the local selectors of applying mixin {}",
+                            context.getMixinId(), e);
                 }
             }
             return PatchResult.PASS;
@@ -116,7 +119,8 @@ public class PipelineMethodTransformer implements MethodTransformer {
                     dirtyConfig.mergeFrom(res.patch());
                 }
             } else if (res.type() == Resolver.ResultType.FAIL) {
-                LOGGER.debug(MIXINPATCH, "Skipping mixin {} due to failed RESOLVER {}", mixinId, resolver.getClass().getSimpleName());
+                LOGGER.debug(MIXINPATCH, "Skipping mixin {} due to failed RESOLVER {}", mixinId,
+                        resolver.getClass().getSimpleName());
                 return PatchResult.PASS;
             }
         }
@@ -170,38 +174,42 @@ public class PipelineMethodTransformer implements MethodTransformer {
         // Remove parameters debug info if invalid due to params having changed
         MethodNode methodNode = context.methodNode();
         if (methodNode.parameters != null
-            && !Arrays.equals(Type.getArgumentTypes(methodNode.desc), Type.getArgumentTypes(context.unmodifiedMethodNode().desc))
-        ) {
+                && !Arrays.equals(Type.getArgumentTypes(methodNode.desc),
+                        Type.getArgumentTypes(context.unmodifiedMethodNode().desc))) {
             methodNode.parameters = null;
         }
 
         return PatchResult.APPLY;
     }
 
-    private boolean selectsShiftedInsn(MixinContext context, Configuration config, TargetPair cleanTarget, @Nullable TargetPair dirtyTarget) {
+    private boolean selectsShiftedInsn(MixinContext context, Configuration config, TargetPair cleanTarget,
+            @Nullable TargetPair dirtyTarget) {
         AtData at = config.getAtData();
         if (this.patchesOnly || dirtyTarget == null || at == null || at.getOrdinal().isEmpty()) {
             return false;
         }
         try {
             List<AbstractInsnNode> insns = context.injections().find(dirtyTarget);
-            if (insns.isEmpty() || InjectionPointResolver.selectsLocatedInsns(context, cleanTarget, dirtyTarget, insns)) {
+            if (insns.isEmpty()
+                    || InjectionPointResolver.selectsLocatedInsns(context, cleanTarget, dirtyTarget, insns)) {
                 return false;
             }
-            context.recordAudit(this, "The @At still applies, but ordinal %s now selects another instruction than the clean one became",
-                at.getOrdinal().get());
+            context.recordAudit(this,
+                    "The @At still applies, but ordinal %s now selects another instruction than the clean one became",
+                    at.getOrdinal().get());
             return true;
         } catch (Exception e) {
-            LOGGER.debug(MIXINPATCH, "Failed to check the injection point of applying mixin {}", context.getMixinId(), e);
+            LOGGER.debug(MIXINPATCH, "Failed to check the injection point of applying mixin {}", context.getMixinId(),
+                    e);
             return false;
         }
     }
 
     public boolean failsDirtyInjectionCheck(MixinContext context, Configuration config, TargetPair dirtyTarget) {
         return !context.getMixinType().canInject(context, config)
-            || dirtyTarget == null
-            || !context.injections().matches(dirtyTarget)
-            && !context.injections().matches(dirtyTarget, InjectionQuery.constant());
+                || dirtyTarget == null
+                || !context.injections().matches(dirtyTarget)
+                        && !context.injections().matches(dirtyTarget, InjectionQuery.constant());
     }
 
     public boolean hasValidSlice(MixinContext context, Configuration config, @Nullable TargetPair target) {
@@ -209,9 +217,9 @@ public class PipelineMethodTransformer implements MethodTransformer {
             return false;
 
         List<SliceData> slices = config.getProperty(MixinKeys.SLICE)
-            .map(List::of)
-            .or(() -> config.getProperty(MixinKeys.SLICES))
-            .orElse(List.of());
+                .map(List::of)
+                .or(() -> config.getProperty(MixinKeys.SLICES))
+                .orElse(List.of());
         for (SliceData slice : slices) {
             AtData from = slice.from();
             if (from != null && !context.injections().matches(target, InjectionQuery.sliceBoundary(from)))

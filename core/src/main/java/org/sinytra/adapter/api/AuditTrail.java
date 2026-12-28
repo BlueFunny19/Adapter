@@ -1,18 +1,19 @@
 package org.sinytra.adapter.api;
 
-import it.unimi.dsi.fastutil.Pair;
-import org.jetbrains.annotations.Nullable;
-import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.MethodNode;
-import org.sinytra.adapter.model.config.Configuration;
-import org.sinytra.adapter.pipeline.audit.AuditTrailImpl;
-import org.sinytra.adapter.pipeline.audit.MixinGroups;
-import org.sinytra.adapter.pipeline.ctx.MixinContext;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import it.unimi.dsi.fastutil.Pair;
+import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodNode;
+
+import org.sinytra.adapter.model.config.Configuration;
+import org.sinytra.adapter.pipeline.audit.AuditTrailImpl;
+import org.sinytra.adapter.pipeline.audit.MixinGroups;
+import org.sinytra.adapter.pipeline.ctx.MixinContext;
 
 public interface AuditTrail {
     static AuditTrail create() {
@@ -82,7 +83,8 @@ public interface AuditTrail {
         }
     }
 
-    record Candidate(ClassNode classNode, MethodNode methodNode) {}
+    record Candidate(ClassNode classNode, MethodNode methodNode) {
+    }
 
     record AuditLog(@Nullable String originalMethod, List<Pair<Object, StringBuilder>> entries) {
         public static AuditLog create(MixinContext context) {

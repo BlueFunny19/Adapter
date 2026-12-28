@@ -5,6 +5,7 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.TypeInsnNode;
+
 import org.sinytra.adapter.api.TypeAdapter;
 import org.sinytra.adapter.model.constant.TypeConstants;
 

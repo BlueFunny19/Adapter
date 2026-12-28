@@ -1,10 +1,11 @@
 package org.sinytra.adapter.model.config.key;
 
+import java.util.List;
+
 import org.objectweb.asm.Type;
+
 import org.sinytra.adapter.model.config.PropertyKey;
 import org.sinytra.adapter.model.param.MethodParameters;
-
-import java.util.List;
 
 /**
  * Mixin Configuration Keys used internally by all mixin types. Never serialized.

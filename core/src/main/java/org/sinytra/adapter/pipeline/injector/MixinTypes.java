@@ -1,7 +1,9 @@
 package org.sinytra.adapter.pipeline.injector;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import org.jetbrains.annotations.Nullable;
-import org.sinytra.adapter.model.constant.MixinAnnotations;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
@@ -9,8 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-import java.util.HashMap;
-import java.util.Map;
+import org.sinytra.adapter.model.constant.MixinAnnotations;
 
 public class MixinTypes {
     private static final Map<String, MixinType> MIXIN_TYPES = new HashMap<>();

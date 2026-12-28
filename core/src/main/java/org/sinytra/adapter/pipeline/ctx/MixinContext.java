@@ -1,10 +1,18 @@
 package org.sinytra.adapter.pipeline.ctx;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.analysis.flow.DataFlow;
 import org.sinytra.adapter.analysis.injection.InjectionLocator;
 import org.sinytra.adapter.analysis.locals.LocalsAnalyzer;
@@ -29,13 +37,6 @@ import org.sinytra.adapter.pipeline.injector.MixinType;
 import org.sinytra.adapter.pipeline.processor.Processors;
 import org.sinytra.adapter.pipeline.resolver.Resolvers;
 import org.sinytra.adapter.util.AdapterUtil;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Supplier;
 
 public class MixinContext implements MethodPatchContext, RefMapper, Auditor {
     private final MixinType mixinType;
@@ -63,7 +64,9 @@ public class MixinContext implements MethodPatchContext, RefMapper, Auditor {
     private final Resolvers resolvers = new Resolvers();
     private final Processors processors = new Processors();
 
-    public MixinContext(MixinType mixinType, PatchContext patchContext, ClassTarget classTarget, ClassNode classNode, MethodNode methodNode, AnnotationHandle methodAnnotation, AnnotationHandle injectionPointAnnotation, Set<MixinFlag> flags, MutableConfiguration configuration) {
+    public MixinContext(MixinType mixinType, PatchContext patchContext, ClassTarget classTarget, ClassNode classNode,
+            MethodNode methodNode, AnnotationHandle methodAnnotation, AnnotationHandle injectionPointAnnotation,
+            Set<MixinFlag> flags, MutableConfiguration configuration) {
         this.mixinType = mixinType;
         this.patchContext = patchContext;
         this.classTarget = classTarget;
@@ -77,8 +80,10 @@ public class MixinContext implements MethodPatchContext, RefMapper, Auditor {
         this.injections = new InjectionLocator(this);
         this.locals = new LocalsAnalyzer(this);
         String defaultOwner = classTarget.getTypes().getFirst().getInternalName();
-        this.cleanMethods = new MethodLocator(patchContext.environment(), patchContext.environment().cleanClassLookup(), defaultOwner);
-        this.dirtyMethods = new MethodLocator(patchContext.environment(), patchContext.environment().dirtyClassLookup(), defaultOwner);
+        this.cleanMethods = new MethodLocator(patchContext.environment(), patchContext.environment().cleanClassLookup(),
+                defaultOwner);
+        this.dirtyMethods = new MethodLocator(patchContext.environment(), patchContext.environment().dirtyClassLookup(),
+                defaultOwner);
         this.originalMethodNode = AdapterUtil.copyMethod(this.methodNode);
 
         this.mixinId = classNode.name + "#" + methodNode.name + methodNode.desc;

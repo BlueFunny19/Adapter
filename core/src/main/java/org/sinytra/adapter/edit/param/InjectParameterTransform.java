@@ -1,5 +1,10 @@
 package org.sinytra.adapter.edit.param;
 
+import static org.sinytra.adapter.edit.param.ParamTransformationUtil.getLVTIndex;
+
+import java.util.Comparator;
+import java.util.List;
+
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.TypeReference;
@@ -8,6 +13,7 @@ import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.ParameterNode;
 import org.objectweb.asm.tree.TypeAnnotationNode;
+
 import org.sinytra.adapter.analysis.method.MethodAnalyzer;
 import org.sinytra.adapter.api.PatchResult;
 import org.sinytra.adapter.edit.LVTSnapshot;
@@ -15,11 +21,6 @@ import org.sinytra.adapter.model.ann.AnnotationHandle;
 import org.sinytra.adapter.model.constant.MixinAnnotations;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.util.AdapterUtil;
-
-import java.util.Comparator;
-import java.util.List;
-
-import static org.sinytra.adapter.edit.param.ParamTransformationUtil.getLVTIndex;
 
 // TODO Cleanup param transformers
 public record InjectParameterTransform(int index, Type type) implements ParameterTransformer {
@@ -29,7 +30,8 @@ public record InjectParameterTransform(int index, Type type) implements Paramete
     }
 
     @Override
-    public PatchResult apply(ClassNode classNode, MethodNode methodNode, MixinContext context, List<Type> parameters, int offset) {
+    public PatchResult apply(ClassNode classNode, MethodNode methodNode, MixinContext context, List<Type> parameters,
+            int offset) {
         boolean isNonStatic = !MethodAnalyzer.isStatic(methodNode);
         int index = this.index + offset;
         if (index >= parameters.size() + 1) {
@@ -38,13 +40,15 @@ public record InjectParameterTransform(int index, Type type) implements Paramete
 
         AnnotationHandle annotation = context.methodAnnotation();
         if (annotation.matchesDesc(MixinAnnotations.MODIFY_ARGS)) {
-            return ModifyArgsOffsetUpgrader.upgradeAfterParamInsert(methodNode, index) ? PatchResult.APPLY : PatchResult.PASS;
+            return ModifyArgsOffsetUpgrader.upgradeAfterParamInsert(methodNode, index)
+                    ? PatchResult.APPLY
+                    : PatchResult.PASS;
         }
 
         int lvtIndex = getLVTIndex(parameters, isNonStatic, index);
         LocalVariableNode scope = methodNode.localVariables.stream().filter(lvn -> lvn.index == 0).findFirst()
-            .or(() -> methodNode.localVariables.stream().min(Comparator.comparingInt(lvn -> lvn.index)))
-            .orElse(null);
+                .or(() -> methodNode.localVariables.stream().min(Comparator.comparingInt(lvn -> lvn.index)))
+                .orElse(null);
         if (scope == null) {
             offsetParameters(methodNode, parameters.size(), index);
             parameters.add(index, type);
@@ -58,14 +62,16 @@ public record InjectParameterTransform(int index, Type type) implements Paramete
             parameters.add(index, type);
 
             int position = Math.min(index + (isNonStatic ? 1 : 0), methodNode.localVariables.size());
-            methodNode.localVariables.add(position, new LocalVariableNode(newParameter.name, type.getDescriptor(), null, scope.start, scope.end, lvtIndex));
+            methodNode.localVariables.add(position, new LocalVariableNode(newParameter.name, type.getDescriptor(), null,
+                    scope.start, scope.end, lvtIndex));
         });
 
         return PatchResult.APPLY;
     }
 
     public static void offsetParameters(MethodNode methodNode, int paramCount, int paramIndex) {
-        ParamTransformationUtil.updateParameterAnnotationArrays(methodNode, paramCount, annotations -> annotations.add(paramIndex, null));
+        ParamTransformationUtil.updateParameterAnnotationArrays(methodNode, paramCount,
+                annotations -> annotations.add(paramIndex, null));
 
         if (methodNode.invisibleTypeAnnotations != null) {
             List<TypeAnnotationNode> invisibleTypeAnnotations = methodNode.invisibleTypeAnnotations;
@@ -74,7 +80,9 @@ public record InjectParameterTransform(int index, Type type) implements Paramete
                 TypeReference ref = new TypeReference(typeAnnotation.typeRef);
                 int typeIndex = ref.getFormalParameterIndex();
                 if (ref.getSort() == TypeReference.METHOD_FORMAL_PARAMETER && typeIndex >= paramIndex) {
-                    invisibleTypeAnnotations.set(j, new TypeAnnotationNode(TypeReference.newFormalParameterReference(typeIndex + 1).getValue(), typeAnnotation.typePath, typeAnnotation.desc));
+                    invisibleTypeAnnotations.set(j,
+                            new TypeAnnotationNode(TypeReference.newFormalParameterReference(typeIndex + 1).getValue(),
+                                    typeAnnotation.typePath, typeAnnotation.desc));
                 }
             }
         }

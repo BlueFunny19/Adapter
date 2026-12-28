@@ -1,13 +1,14 @@
 package org.sinytra.adapter.pipeline.ctx;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
+
 import org.sinytra.adapter.api.PatchEnvironment;
 import org.sinytra.adapter.model.ann.ClassTarget;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class PatchContextImpl implements PatchContext {
     private final ClassNode classNode;
@@ -21,7 +22,8 @@ public class PatchContextImpl implements PatchContext {
     public record Checkpoint(int postApply, int undo) {
     }
 
-    public PatchContextImpl(ClassNode classNode, @Nullable ClassTarget classTarget, List<Type> targetTypes, PatchEnvironment environment) {
+    public PatchContextImpl(ClassNode classNode, @Nullable ClassTarget classTarget, List<Type> targetTypes,
+            PatchEnvironment environment) {
         this.classNode = classNode;
         this.classTarget = classTarget;
         this.targetTypes = targetTypes;

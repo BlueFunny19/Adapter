@@ -1,9 +1,17 @@
 package org.sinytra.adapter.pipeline;
 
+import static org.sinytra.adapter.util.AdapterUtil.MIXINPATCH;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
 import com.google.common.collect.Multimap;
 import com.mojang.logging.LogUtils;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.slf4j.Logger;
+
 import org.sinytra.adapter.api.AuditTrail;
 import org.sinytra.adapter.api.ClassTransformer;
 import org.sinytra.adapter.api.MethodTransformer;
@@ -24,13 +32,6 @@ import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.pipeline.ctx.PatchContextImpl;
 import org.sinytra.adapter.pipeline.injector.MixinFlag;
 import org.sinytra.adapter.pipeline.injector.MixinType;
-import org.slf4j.Logger;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-
-import static org.sinytra.adapter.util.AdapterUtil.MIXINPATCH;
 
 public class PatcherImpl implements Patcher {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -40,7 +41,8 @@ public class PatcherImpl implements Patcher {
     private final List<ClassTransformer> classPatches;
     private final Multimap<TxPhase, MethodTransformer> methodTransformers;
 
-    public PatcherImpl(PatchEnvironment environment, List<ClassTransformer> classPatches, Multimap<TxPhase, MethodTransformer> methodTransformers) {
+    public PatcherImpl(PatchEnvironment environment, List<ClassTransformer> classPatches,
+            Multimap<TxPhase, MethodTransformer> methodTransformers) {
         this.environment = environment;
         this.classPatches = classPatches;
         this.methodTransformers = methodTransformers;
@@ -50,10 +52,12 @@ public class PatcherImpl implements Patcher {
     public PatchResult process(ClassNode classNode) {
         // Parse class data
         ClassTarget classTarget = MixinParser.prepareMixinClass(classNode, this.environment);
-        if (classTarget == null || classTarget.getTypes().isEmpty()) return PatchResult.PASS;
+        if (classTarget == null || classTarget.getTypes().isEmpty())
+            return PatchResult.PASS;
 
         PatchResult result = PatchResult.PASS;
-        PatchContextImpl context = new PatchContextImpl(classNode, classTarget, classTarget.getTypes(), this.environment);
+        PatchContextImpl context = new PatchContextImpl(classNode, classTarget, classTarget.getTypes(),
+                this.environment);
 
         // Class-level transformations
         for (ClassTransformer patch : this.classPatches) {
@@ -63,7 +67,8 @@ public class PatcherImpl implements Patcher {
         // Parse mixin methods
         // Note: Parsing is split in two to account for potential changes to mixin methods by ClassTransformers
         MixinParser.MixinClassHandle mixinClass = MixinParser.parseMixins(classTarget, classNode, this.environment);
-        if (mixinClass == null) return result;
+        if (mixinClass == null)
+            return result;
 
         // Mixin-level transformations with one handler per target method
         List<MixinParser.MixinMethodHandle> mixins = new ArrayList<>();
@@ -82,12 +87,15 @@ public class PatcherImpl implements Patcher {
         return result;
     }
 
-    private PatchResult processMixin(ClassNode classNode, ClassTarget classTarget, PatchContextImpl patchContext, MixinParser.MixinMethodHandle mixin) {
+    private PatchResult processMixin(ClassNode classNode, ClassTarget classTarget, PatchContextImpl patchContext,
+            MixinParser.MixinMethodHandle mixin) {
         MethodQualifier target = mixin.properties().getProperty(MixinKeys.TARGET_METHOD).orElse(null);
-        if (target == null) return PatchResult.PASS;
+        if (target == null)
+            return PatchResult.PASS;
 
         // Prepare context
-        AnnotationHandle atHandle = mixin.methodAnnotation().getNested(MixinAnnotationConstants.PROPERTY_AT).orElse(null);
+        AnnotationHandle atHandle = mixin.methodAnnotation().getNested(MixinAnnotationConstants.PROPERTY_AT)
+                .orElse(null);
         MixinType mixinType = mixin.mixinType();
         Set<MixinFlag> flags = mixinType.getFlags();
         // Build base config
@@ -95,7 +103,8 @@ public class PatcherImpl implements Patcher {
         MutableConfiguration configuration = MutableConfiguration.create(template);
         configuration.mergeFrom(mixin.properties());
 
-        MixinContext mixinContext = new MixinContext(mixinType, patchContext, classTarget, classNode, mixin.methodNode(), mixin.methodAnnotation(), atHandle, flags, configuration);
+        MixinContext mixinContext = new MixinContext(mixinType, patchContext, classTarget, classNode,
+                mixin.methodNode(), mixin.methodAnnotation(), atHandle, flags, configuration);
         String mixinId = mixinContext.getMixinId();
 
         this.environment.auditTrail().prepareMethod(mixinContext);
@@ -112,7 +121,8 @@ public class PatcherImpl implements Patcher {
         }
 
         if (mixinContext.getRejection() != null) {
-            LOGGER.debug(MIXINPATCH, "Rejected patch of mixin {}, reverting changes: {}", mixinId, mixinContext.getRejection());
+            LOGGER.debug(MIXINPATCH, "Rejected patch of mixin {}, reverting changes: {}", mixinId,
+                    mixinContext.getRejection());
             rollback(classNode, patchContext, checkpoint, mixinContext);
             this.environment.auditTrail().recordRejection(mixinContext, configuration);
             return PatchResult.PASS;
@@ -120,7 +130,8 @@ public class PatcherImpl implements Patcher {
         return result;
     }
 
-    private static void rollback(ClassNode classNode, PatchContextImpl patchContext, PatchContextImpl.Checkpoint checkpoint, MixinContext mixinContext) {
+    private static void rollback(ClassNode classNode, PatchContextImpl patchContext,
+            PatchContextImpl.Checkpoint checkpoint, MixinContext mixinContext) {
         int index = classNode.methods.indexOf(mixinContext.methodNode());
         if (index != -1) {
             classNode.methods.set(index, mixinContext.unmodifiedMethodNode());

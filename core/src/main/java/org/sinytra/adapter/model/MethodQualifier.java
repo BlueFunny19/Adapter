@@ -1,13 +1,14 @@
 package org.sinytra.adapter.model;
 
+import java.util.Optional;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
-import org.sinytra.adapter.util.MixinBridge;
 
-import java.util.Optional;
+import org.sinytra.adapter.util.MixinBridge;
 
 public record MethodQualifier(@Nullable String owner, @Nullable String name, @Nullable String desc) {
 
@@ -17,7 +18,8 @@ public record MethodQualifier(@Nullable String owner, @Nullable String name, @Nu
 
     public static Optional<MethodQualifier> parse(String qualifier) {
         MixinBridge.MemberSelector selector = MixinBridge.parseMemberSelector(qualifier);
-        if (selector == null || selector.field() || selector.maxMatches() != 1 || selector.name() == null && selector.desc() == null) {
+        if (selector == null || selector.field() || selector.maxMatches() != 1
+                || selector.name() == null && selector.desc() == null) {
             return Optional.empty();
         }
         String owner = selector.owner() != null ? Type.getObjectType(selector.owner()).getDescriptor() : null;
@@ -25,7 +27,8 @@ public record MethodQualifier(@Nullable String owner, @Nullable String name, @Nu
     }
 
     public static MethodQualifier create(ClassNode classNode, MethodNode methodNode) {
-        return new MethodQualifier(Type.getObjectType(classNode.name).getDescriptor(), methodNode.name, methodNode.desc);
+        return new MethodQualifier(Type.getObjectType(classNode.name).getDescriptor(), methodNode.name,
+                methodNode.desc);
     }
 
     public static MethodQualifier create(MethodNode methodNode) {
@@ -51,8 +54,10 @@ public record MethodQualifier(@Nullable String owner, @Nullable String name, @Nu
 
     public boolean matches(@Nullable String owner, @Nullable String name, @Nullable String desc) {
         return (this.owner == null || this.owner.equals(owner))
-            && (this.name != null ? this.name.equals(name) : this.desc != null && name != null && !name.startsWith("<"))
-            && (this.desc == null || this.desc.equals(desc));
+                && (this.name != null
+                        ? this.name.equals(name)
+                        : this.desc != null && name != null && !name.startsWith("<"))
+                && (this.desc == null || this.desc.equals(desc));
     }
 
     public boolean isFull() {

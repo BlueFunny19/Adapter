@@ -1,5 +1,13 @@
 package org.sinytra.adapter.pipeline.processor;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
+
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import com.mojang.datafixers.util.Pair;
@@ -16,6 +24,7 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
+
 import org.sinytra.adapter.analysis.flow.DataFlow;
 import org.sinytra.adapter.analysis.locals.LocalVariableLookup;
 import org.sinytra.adapter.analysis.method.WrapOpOriginalCall;
@@ -26,23 +35,18 @@ import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.util.AdapterUtil;
 import org.sinytra.adapter.util.OpcodeUtil;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.function.Consumer;
-import java.util.stream.IntStream;
-
 public class WrapOpSurgeon {
 
-    public static boolean tryUpgrade(MixinContext context, Recipe recipe, List<Type> methodParams, MethodInsnNode cleanInsn, MethodInsnNode dirtyInsn) {
+    public static boolean tryUpgrade(MixinContext context, Recipe recipe, List<Type> methodParams,
+            MethodInsnNode cleanInsn, MethodInsnNode dirtyInsn) {
         MethodNode methodNode = context.methodNode();
         LocalVariableLookup mixinLocals = LocalVariableLookup.of(methodNode);
-        if (mixinLocals == null) return false;
+        if (mixinLocals == null)
+            return false;
 
         LocalVariableNode instanceLocal = mixinLocals.getByParameterOrdinalOrNull(0);
-        if (instanceLocal == null) return false;
+        if (instanceLocal == null)
+            return false;
         int instanceIndex = instanceLocal.index;
 
         Multimap<Integer, VarInsnNode> usedVars = getUsedVars(mixinLocals, methodParams, context);
@@ -50,7 +54,8 @@ public class WrapOpSurgeon {
 
         for (Integer key : usedVars.keys()) {
             if (key == instanceIndex) {
-                Pair<TypeAdapter, @Nullable Consumer<InsnList>> pair = findReplacementForInstance(cleanInsn, dirtyInsn, context, recipe, instanceIndex);
+                Pair<TypeAdapter, @Nullable Consumer<InsnList>> pair = findReplacementForInstance(cleanInsn, dirtyInsn,
+                        context, recipe, instanceIndex);
                 if (pair != null) {
                     adapters.put(key, pair);
                     continue;
@@ -74,12 +79,15 @@ public class WrapOpSurgeon {
     }
 
     @Nullable
-    private static Pair<TypeAdapter, @Nullable Consumer<InsnList>> findReplacementForInstance(MethodInsnNode cleanInsn, MethodInsnNode dirtyInsn, MixinContext context, Recipe recipe, int instanceIndex) {
+    private static Pair<TypeAdapter, @Nullable Consumer<InsnList>> findReplacementForInstance(MethodInsnNode cleanInsn,
+            MethodInsnNode dirtyInsn, MixinContext context, Recipe recipe, int instanceIndex) {
         TargetPair cleanTarget = recipe.getCleanTarget();
-        if (cleanTarget == null) return null;
+        if (cleanTarget == null)
+            return null;
 
         List<List<AbstractInsnNode>> callArgInsns = context.dataFlow(cleanTarget).findOperandExpressions(cleanInsn);
-        if (callArgInsns.isEmpty()) return null;
+        if (callArgInsns.isEmpty())
+            return null;
 
         List<AbstractInsnNode> receiverInsns = callArgInsns.getFirst();
         if (!receiverInsns.isEmpty() && receiverInsns.getFirst() instanceof VarInsnNode varInsn) {
@@ -89,7 +97,8 @@ public class WrapOpSurgeon {
                 return null;
             }
 
-            TypeAdapter typeAdapter = context.getTypeAdapter(Type.getObjectType(dirtyInsn.owner), Type.getType(lvn.desc));
+            TypeAdapter typeAdapter = context.getTypeAdapter(Type.getObjectType(dirtyInsn.owner),
+                    Type.getType(lvn.desc));
             if (typeAdapter == null) {
                 return null;
             }
@@ -106,60 +115,62 @@ public class WrapOpSurgeon {
 
                 list.insert(insn, AdapterUtil.insnList(AdapterUtil.cloneInsns(subList)));
             });
-            Consumer<InsnList> castCheck = !subList.isEmpty() && subList.getFirst() instanceof TypeInsnNode typeInsn && typeInsn.getOpcode() == Opcodes.CHECKCAST ?
-                list -> {
-                    List<AbstractInsnNode> originalWOCall = new ArrayList<>(WrapOpOriginalCall.findFirstCallInsns(context.methodNode()));
-                    if (originalWOCall.isEmpty()) {
-                        return;
-                    }
-                    // Include final method call and cast
-                    for (int i = 0; i < 3; i++) {
-                        AbstractInsnNode next = originalWOCall.getLast().getNext();
-                        if (next == null) {
+            Consumer<InsnList> castCheck = !subList.isEmpty() && subList.getFirst() instanceof TypeInsnNode typeInsn
+                    && typeInsn.getOpcode() == Opcodes.CHECKCAST ? list -> {
+                        List<AbstractInsnNode> originalWOCall = new ArrayList<>(
+                                WrapOpOriginalCall.findFirstCallInsns(context.methodNode()));
+                        if (originalWOCall.isEmpty()) {
                             return;
                         }
-                        originalWOCall.add(next);
-                    }
-                    List<AbstractInsnNode> cloned = AdapterUtil.cloneInsns(originalWOCall);
+                        // Include final method call and cast
+                        for (int i = 0; i < 3; i++) {
+                            AbstractInsnNode next = originalWOCall.getLast().getNext();
+                            if (next == null) {
+                                return;
+                            }
+                            originalWOCall.add(next);
+                        }
+                        List<AbstractInsnNode> cloned = AdapterUtil.cloneInsns(originalWOCall);
 
-                    boolean hasLabel = list.getFirst() instanceof LabelNode;
-                    LabelNode label = hasLabel ? (LabelNode) list.getFirst() : new LabelNode();
-                    InsnList check = AdapterUtil.insnList(
-                        new LabelNode(),
-                        new VarInsnNode(Opcodes.ALOAD, instanceIndex),
-                        new TypeInsnNode(Opcodes.INSTANCEOF, typeInsn.desc),
-                        new JumpInsnNode(Opcodes.IFNE, label),
-                        new LabelNode()
-                    );
-                    typeAdapter.apply(check, check.get(1));
-                    check.add(AdapterUtil.insnList(cloned));
-                    check.add(new InsnNode(OpcodeUtil.getReturnOpcode(context.methodNode())));
-                    if (!hasLabel) {
-                        check.add(label);
-                    }
+                        boolean hasLabel = list.getFirst() instanceof LabelNode;
+                        LabelNode label = hasLabel ? (LabelNode) list.getFirst() : new LabelNode();
+                        InsnList check = AdapterUtil.insnList(
+                                new LabelNode(),
+                                new VarInsnNode(Opcodes.ALOAD, instanceIndex),
+                                new TypeInsnNode(Opcodes.INSTANCEOF, typeInsn.desc),
+                                new JumpInsnNode(Opcodes.IFNE, label),
+                                new LabelNode());
+                        typeAdapter.apply(check, check.get(1));
+                        check.add(AdapterUtil.insnList(cloned));
+                        check.add(new InsnNode(OpcodeUtil.getReturnOpcode(context.methodNode())));
+                        if (!hasLabel) {
+                            check.add(label);
+                        }
 
-                    list.insert(check);
-                }
-                : null;
+                        list.insert(check);
+                    }
+                            : null;
 
             return Pair.of(adapter, castCheck);
         }
         return null;
     }
 
-    public static Multimap<Integer, VarInsnNode> getUsedVars(LocalVariableLookup mixinLocals, List<Type> methodParams, MixinContext context) {
+    public static Multimap<Integer, VarInsnNode> getUsedVars(LocalVariableLookup mixinLocals, List<Type> methodParams,
+            MixinContext context) {
         MethodNode methodNode = context.methodNode();
 
         List<Integer> paramVars = IntStream.range(0, methodParams.size())
-            .mapToObj(mixinLocals::getByParameterOrdinalOrNull)
-            .filter(Objects::nonNull)
-            .map(l -> l.index)
-            .toList();
+                .mapToObj(mixinLocals::getByParameterOrdinalOrNull)
+                .filter(Objects::nonNull)
+                .map(l -> l.index)
+                .toList();
 
         List<AbstractInsnNode> originalOpCall = WrapOpOriginalCall.findFirstCallInsns(methodNode);
         Multimap<Integer, VarInsnNode> usedVars = HashMultimap.create();
         for (AbstractInsnNode insn : methodNode.instructions) {
-            if (insn instanceof VarInsnNode varInsn && !originalOpCall.contains(insn) && paramVars.contains(varInsn.var)) {
+            if (insn instanceof VarInsnNode varInsn && !originalOpCall.contains(insn)
+                    && paramVars.contains(varInsn.var)) {
                 usedVars.put(varInsn.var, varInsn);
             }
         }

@@ -4,6 +4,7 @@ import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.LocalVariableNode;
+
 import org.sinytra.adapter.analysis.compare.MethodAlignment;
 import org.sinytra.adapter.analysis.locals.LocalAlignment;
 import org.sinytra.adapter.analysis.locals.LocalVariableLookup;
@@ -13,16 +14,19 @@ import org.sinytra.adapter.pipeline.Recipe;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 
 public final class LocalLocator {
-    public static int resolve(MixinContext context, Recipe recipe, TargetPair cleanTarget, int cleanSlot, AbstractInsnNode cleanInsn, TargetPair dirtyTarget) {
+    public static int resolve(MixinContext context, Recipe recipe, TargetPair cleanTarget, int cleanSlot,
+            AbstractInsnNode cleanInsn, TargetPair dirtyTarget) {
         return resolve(context, cleanTarget, recipe.getNewCleanTarget(), cleanSlot, cleanInsn, dirtyTarget);
     }
 
-    public static int resolve(MixinContext context, TargetPair cleanTarget, @Nullable TargetPair origin, int cleanSlot, AbstractInsnNode cleanInsn, TargetPair dirtyTarget) {
+    public static int resolve(MixinContext context, TargetPair cleanTarget, @Nullable TargetPair origin, int cleanSlot,
+            AbstractInsnNode cleanInsn, TargetPair dirtyTarget) {
         int originSlot = origin != null
-            ? LocalAlignment.of(MethodAlignment.align(cleanTarget.methodNode(), origin.methodNode())).resolve(cleanSlot, cleanInsn)
-            : -1;
+                ? LocalAlignment.of(MethodAlignment.align(cleanTarget.methodNode(), origin.methodNode()))
+                        .resolve(cleanSlot, cleanInsn)
+                : -1;
         if (originSlot == -1 && origin != null && origin.methodNode().desc.equals(cleanTarget.methodNode().desc)
-            && Describer.isParameter(cleanTarget.methodNode(), cleanSlot)) {
+                && Describer.isParameter(cleanTarget.methodNode(), cleanSlot)) {
             originSlot = cleanSlot;
         }
         if (origin != null && origin.isSameMethod(dirtyTarget)) {
@@ -42,10 +46,9 @@ public final class LocalLocator {
         }
         InsnList initializer = LocalsAnalyzer.findInitializerInsns(cleanTarget.methodNode(), cleanSlot);
         return LocalsAnalyzer.findLocalWithInitializer(dirtyTarget.methodNode(), cleanLocal.desc, initializer)
-            .map(local -> local.index)
-            .orElse(-1);
+                .map(local -> local.index)
+                .orElse(-1);
     }
-
 
     private LocalLocator() {
     }

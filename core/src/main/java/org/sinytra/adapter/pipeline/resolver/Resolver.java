@@ -1,19 +1,17 @@
 package org.sinytra.adapter.pipeline.resolver;
 
+import java.util.Optional;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
 import org.sinytra.adapter.model.config.Configuration;
 import org.sinytra.adapter.pipeline.Recipe;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 
-import java.util.Optional;
-
 public interface Resolver {
     enum ResultType {
-        REPLACE,
-        SUCCESS,
-        PASS,
-        FAIL
+        REPLACE, SUCCESS, PASS, FAIL
     }
 
     record ResolutionResult(ResultType type, @Nullable Configuration patch) {

@@ -1,19 +1,20 @@
 package org.sinytra.adapter.model.ann;
 
+import java.util.Optional;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
+
 import org.sinytra.adapter.model.config.MutablePropertyContainer;
 import org.sinytra.adapter.model.config.PropertyContainer;
 import org.sinytra.adapter.model.config.PropertyContainerTemplate;
 import org.sinytra.adapter.model.config.PropertyKey;
 import org.sinytra.adapter.model.constant.MixinAnnotations;
 
-import java.util.Optional;
-
 public class ConstantData extends AnnotationData {
     private static final PropertyContainerTemplate TEMPLATE = PropertyContainerTemplate.builder()
-        .keys(Keys.DOUBLE_VALUE, Keys.CLASS_VALUE, Keys.ORDINAL, Keys.SLICE)
-        .build();
+            .keys(Keys.DOUBLE_VALUE, Keys.CLASS_VALUE, Keys.ORDINAL, Keys.SLICE)
+            .build();
 
     private ConstantData(PropertyContainer properties) {
         super(MixinAnnotations.CONSTANT, properties);

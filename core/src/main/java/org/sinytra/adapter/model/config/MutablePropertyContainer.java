@@ -1,6 +1,7 @@
 package org.sinytra.adapter.model.config;
 
 import org.jetbrains.annotations.Nullable;
+
 import org.sinytra.adapter.model.ann.AnnotationHandle;
 import org.sinytra.adapter.model.ann.RefMapper;
 
@@ -14,11 +15,13 @@ public interface MutablePropertyContainer extends PropertyContainer {
     }
 
     @Nullable
-    static MutablePropertyContainer parseValid(AnnotationHandle handle, @Nullable PropertyContainerTemplate template, RefMapper mapper) {
+    static MutablePropertyContainer parseValid(AnnotationHandle handle, @Nullable PropertyContainerTemplate template,
+            RefMapper mapper) {
         return BasePropertyContainer.parseValid(handle, template, mapper);
     }
 
-    static MutablePropertyContainer parse(AnnotationHandle handle, @Nullable PropertyContainerTemplate template, RefMapper mapper) {
+    static MutablePropertyContainer parse(AnnotationHandle handle, @Nullable PropertyContainerTemplate template,
+            RefMapper mapper) {
         return BasePropertyContainer.parse(handle, template, mapper);
     }
 

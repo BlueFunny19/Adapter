@@ -1,10 +1,10 @@
 package org.sinytra.adapter.util;
 
-import org.jetbrains.annotations.Nullable;
-
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
+
+import org.jetbrains.annotations.Nullable;
 
 public final class Cached<T> implements Supplier<T> {
     private static final Object EMPTY = new Object();

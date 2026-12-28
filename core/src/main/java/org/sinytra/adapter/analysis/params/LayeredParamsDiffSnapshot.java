@@ -1,7 +1,11 @@
 package org.sinytra.adapter.analysis.params;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.google.errorprone.annotations.CheckReturnValue;
 import org.objectweb.asm.Type;
+
 import org.sinytra.adapter.edit.param.InjectParameterTransform;
 import org.sinytra.adapter.edit.param.MoveParametersTransformer;
 import org.sinytra.adapter.edit.param.ParameterTransformer;
@@ -9,9 +13,6 @@ import org.sinytra.adapter.edit.param.RemoveParameterTransformer;
 import org.sinytra.adapter.edit.param.ReplaceParametersTransformer;
 import org.sinytra.adapter.edit.param.SwapParametersTransformer;
 import org.sinytra.adapter.edit.param.TransformParameters;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public record LayeredParamsDiffSnapshot(List<ParameterTransformer> modifications) {
     public static final LayeredParamsDiffSnapshot EMPTY = new LayeredParamsDiffSnapshot(List.of());
@@ -22,9 +23,9 @@ public record LayeredParamsDiffSnapshot(List<ParameterTransformer> modifications
 
     public <T extends ParameterTransformer> List<T> modifications(Class<T> type) {
         return this.modifications.stream()
-            .filter(type::isInstance)
-            .map(type::cast)
-            .toList();
+                .filter(type::isInstance)
+                .map(type::cast)
+                .toList();
     }
 
     public List<InjectParameterTransform> insertions() {

@@ -1,5 +1,9 @@
 package org.sinytra.adapter.analysis.method;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.stream.Stream;
+
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import org.jetbrains.annotations.Nullable;
@@ -7,15 +11,12 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.slf4j.Logger;
+
 import org.sinytra.adapter.api.ClassLookup;
 import org.sinytra.adapter.api.PatchEnvironment;
 import org.sinytra.adapter.model.MethodQualifier;
 import org.sinytra.adapter.model.TargetPair;
-import org.slf4j.Logger;
-
-import java.util.Collection;
-import java.util.List;
-import java.util.stream.Stream;
 
 public final class MethodLocator {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -51,18 +52,20 @@ public final class MethodLocator {
     @Nullable
     public TargetPair resolveInherited(MethodQualifier qualifier) {
         String owner = qualifier.internalOwnerName();
-        if (owner == null || qualifier.name() == null) return null;
+        if (owner == null || qualifier.name() == null)
+            return null;
 
         ClassNode node = this.lookup.getClass(owner).orElse(null);
-        if (node == null) return null;
+        if (node == null)
+            return null;
 
         Collection<String> parents = this.environment.inheritanceHandler(this.lookup).getClassParents(node.name);
 
         return Stream.concat(Stream.of(node.name), parents.stream())
-            .flatMap(cls -> this.lookup.findMethod(cls, qualifier.name(), qualifier.desc()).stream()
-                .map(m -> new TargetPair(this.lookup.getClass(cls).orElseThrow(), m)))
-            .findFirst()
-            .orElse(null);
+                .flatMap(cls -> this.lookup.findMethod(cls, qualifier.name(), qualifier.desc()).stream()
+                        .map(m -> new TargetPair(this.lookup.getClass(cls).orElseThrow(), m)))
+                .findFirst()
+                .orElse(null);
     }
 
     /// {@return all methods with the qualifier's name, searched in the specified class or default owner}
@@ -73,7 +76,9 @@ public final class MethodLocator {
 
     public List<TargetPair> findTargetsByName(MethodQualifier qualifier) {
         Pair<ClassNode, List<MethodNode>> pair = findCandidates(qualifier, true, true);
-        return pair != null ? pair.getSecond().stream().map(method -> new TargetPair(pair.getFirst(), method)).toList() : List.of();
+        return pair != null
+                ? pair.getSecond().stream().map(method -> new TargetPair(pair.getFirst(), method)).toList()
+                : List.of();
     }
 
     @Nullable
@@ -87,7 +92,8 @@ public final class MethodLocator {
             LOGGER.debug("Target method not found: {}{}{}", qualifier.owner(), qualifier.name(), qualifier.desc());
             return null;
         } else if (pair.getSecond().size() > 1) {
-            LOGGER.debug("Multiple candidates found for method: {}{}{}", qualifier.owner(), qualifier.name(), qualifier.desc());
+            LOGGER.debug("Multiple candidates found for method: {}{}{}", qualifier.owner(), qualifier.name(),
+                    qualifier.desc());
             return null;
         }
 
@@ -95,7 +101,8 @@ public final class MethodLocator {
     }
 
     @Nullable
-    private Pair<ClassNode, List<MethodNode>> findCandidates(@Nullable MethodQualifier qualifier, boolean useDefaultOwner, boolean ignoreDesc) {
+    private Pair<ClassNode, List<MethodNode>> findCandidates(@Nullable MethodQualifier qualifier,
+            boolean useDefaultOwner, boolean ignoreDesc) {
         if (qualifier == null || qualifier.name() == null && qualifier.desc() == null) {
             return null;
         }
@@ -119,16 +126,21 @@ public final class MethodLocator {
         // Find target method in class
         String desc = qualifier.desc();
         List<MethodNode> candidates = targetClass.methods.stream()
-            .filter(mtd -> ignoreDesc ? qualifier.ignoreDesc().matches(null, mtd.name, null) : qualifier.withOwner(null).matches(null, mtd.name, mtd.desc))
-            .toList();
+                .filter(mtd -> ignoreDesc
+                        ? qualifier.ignoreDesc().matches(null, mtd.name, null)
+                        : qualifier.withOwner(null).matches(null, mtd.name, mtd.desc))
+                .toList();
 
         // If there's multiple candidates, try removing bouncer methods
         if (candidates.size() > 1 && desc == null) {
-            candidates = candidates.stream().filter(mtd -> (mtd.access & Opcodes.ACC_SYNTHETIC) == 0 && (mtd.access & Opcodes.ACC_BRIDGE) == 0).toList();
+            candidates = candidates.stream()
+                    .filter(mtd -> (mtd.access & Opcodes.ACC_SYNTHETIC) == 0 && (mtd.access & Opcodes.ACC_BRIDGE) == 0)
+                    .toList();
         }
 
         if (candidates.isEmpty() && targetClass.superName != null) {
-            return findCandidates(new MethodQualifier(Type.getObjectType(targetClass.superName).getDescriptor(), qualifier.name(), qualifier.desc()), useDefaultOwner, ignoreDesc);
+            return findCandidates(new MethodQualifier(Type.getObjectType(targetClass.superName).getDescriptor(),
+                    qualifier.name(), qualifier.desc()), useDefaultOwner, ignoreDesc);
         }
 
         return Pair.of(targetClass, candidates);

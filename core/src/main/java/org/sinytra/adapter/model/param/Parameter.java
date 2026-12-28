@@ -1,12 +1,13 @@
 package org.sinytra.adapter.model.param;
 
-import com.google.common.collect.ImmutableList;
-import org.objectweb.asm.Type;
-import org.sinytra.adapter.model.constant.MixinAnnotations;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+
+import com.google.common.collect.ImmutableList;
+import org.objectweb.asm.Type;
+
+import org.sinytra.adapter.model.constant.MixinAnnotations;
 
 public record Parameter(Type type, List<Annotation> annotations) {
 
@@ -29,7 +30,7 @@ public record Parameter(Type type, List<Annotation> annotations) {
 
     public boolean hasAnnotation(String desc) {
         return this.annotations.stream()
-            .anyMatch(annotation -> annotation.getDesc().equals(desc));
+                .anyMatch(annotation -> annotation.getDesc().equals(desc));
     }
 
     public Builder extend() {

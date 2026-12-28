@@ -1,5 +1,16 @@
 package org.sinytra.adapter.util;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
 import it.unimi.dsi.fastutil.ints.Int2IntFunction;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -21,20 +32,10 @@ import org.objectweb.asm.tree.VarInsnNode;
 import org.objectweb.asm.tree.analysis.SourceValue;
 import org.objectweb.asm.util.Textifier;
 import org.objectweb.asm.util.TraceMethodVisitor;
-import org.sinytra.adapter.model.constant.MixinAnnotations;
 import org.slf4j.Marker;
 import org.slf4j.MarkerFactory;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.OptionalInt;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
+import org.sinytra.adapter.model.constant.MixinAnnotations;
 
 public final class AdapterUtil {
     public static final Marker MIXINPATCH = MarkerFactory.getMarker("MIXINPATCH");
@@ -50,7 +51,8 @@ public final class AdapterUtil {
     }
 
     public static MethodNode copyMethod(MethodNode original) {
-        MethodNode copy = new MethodNode(original.access, original.name, original.desc, original.signature, original.exceptions.toArray(String[]::new));
+        MethodNode copy = new MethodNode(original.access, original.name, original.desc, original.signature,
+                original.exceptions.toArray(String[]::new));
         original.accept(copy);
         return copy;
     }
@@ -74,7 +76,8 @@ public final class AdapterUtil {
     public static void replaceLVT(MethodNode methodNode, Int2IntFunction operator) {
         for (AbstractInsnNode insn : methodNode.instructions) {
             SingleValueHandle<Integer> handle = AdapterUtil.handleLocalVarInsnValue(insn);
-            if (handle == null) continue;
+            if (handle == null)
+                continue;
 
             final int oldValue = handle.get();
             final int newValue = operator.applyAsInt(oldValue);
@@ -242,7 +245,8 @@ public final class AdapterUtil {
         return Optional.ofNullable(match);
     }
 
-    public static void replaceRangeInclusive(InsnList list, AbstractInsnNode start, AbstractInsnNode end, List<AbstractInsnNode> replacement) {
+    public static void replaceRangeInclusive(InsnList list, AbstractInsnNode start, AbstractInsnNode end,
+            List<AbstractInsnNode> replacement) {
         InsnList newInsns = AdapterUtil.insnList(replacement);
         list.insertBefore(start, newInsns);
 
@@ -271,12 +275,11 @@ public final class AdapterUtil {
     public static MethodInsnNode box(Type primitive) {
         Type boxed = boxedType(primitive);
         return new MethodInsnNode(
-            Opcodes.INVOKESTATIC,
-            boxed.getInternalName(),
-            "valueOf",
-            Type.getMethodDescriptor(boxed, primitive),
-            false
-        );
+                Opcodes.INVOKESTATIC,
+                boxed.getInternalName(),
+                "valueOf",
+                Type.getMethodDescriptor(boxed, primitive),
+                false);
     }
 
     private static Type boxedType(Type type) {
@@ -296,14 +299,16 @@ public final class AdapterUtil {
 
     public static String shortenPackage(String pkg) {
         int first = pkg.indexOf('.');
-        if (first < 0) return pkg;
+        if (first < 0)
+            return pkg;
         int second = pkg.indexOf('.', first + 1);
         return second < 0 ? pkg : pkg.substring(0, second);
     }
 
     public static String internalNameToPkg(String internalName) {
         int lastSlash = internalName.lastIndexOf('/');
-        if (lastSlash < 0) return "";
+        if (lastSlash < 0)
+            return "";
         return internalName.substring(0, lastSlash).replace('/', '.');
     }
 

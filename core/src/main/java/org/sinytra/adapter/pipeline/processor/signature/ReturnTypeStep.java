@@ -4,13 +4,13 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.analysis.flow.DataFlow;
 import org.sinytra.adapter.api.TypeAdapter;
 import org.sinytra.adapter.model.config.Configuration;
 import org.sinytra.adapter.pipeline.Recipe;
 import org.sinytra.adapter.pipeline.TxResult;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
-
 
 public class ReturnTypeStep implements SignatureStep {
     @Override

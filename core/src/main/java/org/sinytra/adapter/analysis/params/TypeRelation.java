@@ -1,15 +1,16 @@
 package org.sinytra.adapter.analysis.params;
 
 import org.objectweb.asm.Type;
+
 import org.sinytra.adapter.analysis.method.InheritanceHandler;
 
 public interface TypeRelation {
     enum Kind {
-        /// The same type
+        /** The same type. */
         SAME,
-        /// A different type we can convert, such as a supertype or a number
+        /** A different type we can convert, such as a supertype or a number. */
         CONVERTIBLE,
-        /// A type with nothing in common
+        /** A type with nothing in common. */
         UNRELATED
     }
 
@@ -33,9 +34,8 @@ public interface TypeRelation {
         return (clean, dirty) -> {
             Kind kind = STATIC.relate(clean, dirty);
             if (kind == Kind.UNRELATED && clean.getSort() == Type.OBJECT && dirty.getSort() == Type.OBJECT
-                && (inheritance.isClassInherited(clean.getInternalName(), dirty.getInternalName())
-                || inheritance.isClassInherited(dirty.getInternalName(), clean.getInternalName()))
-            ) {
+                    && (inheritance.isClassInherited(clean.getInternalName(), dirty.getInternalName())
+                            || inheritance.isClassInherited(dirty.getInternalName(), clean.getInternalName()))) {
                 return Kind.CONVERTIBLE;
             }
             return kind;

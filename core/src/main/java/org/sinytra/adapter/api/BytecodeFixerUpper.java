@@ -1,23 +1,23 @@
 package org.sinytra.adapter.api;
 
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import com.mojang.datafixers.util.Pair;
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.FieldNode;
+
 import org.sinytra.adapter.types.BytecodeFixerJarGenerator;
 import org.sinytra.adapter.types.ObjectTypeAdapter;
 import org.sinytra.adapter.types.SupplierTypeAdapter;
 import org.sinytra.adapter.types.TypeAdapterProvider;
 
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
 public final class BytecodeFixerUpper {
     public static final List<TypeAdapterProvider> DEFAULT_PROVIDERS = List.of(
-        SupplierTypeAdapter.INSTANCE,
-        ObjectTypeAdapter.INSTANCE
-    );
+            SupplierTypeAdapter.INSTANCE,
+            ObjectTypeAdapter.INSTANCE);
 
     private final List<TypeAdapter> fieldTypeAdapters;
     private final List<TypeAdapterProvider> dynamicTypeAdapters;
@@ -31,7 +31,8 @@ public final class BytecodeFixerUpper {
         this(cleanLookup, dirtyLookup, fieldTypeAdapters, DEFAULT_PROVIDERS);
     }
 
-    public BytecodeFixerUpper(ClassLookup cleanLookup, ClassLookup dirtyLookup, List<TypeAdapter> fieldTypeAdapters, List<TypeAdapterProvider> dynamicTypeAdapters) {
+    public BytecodeFixerUpper(ClassLookup cleanLookup, ClassLookup dirtyLookup, List<TypeAdapter> fieldTypeAdapters,
+            List<TypeAdapterProvider> dynamicTypeAdapters) {
         this.cleanLookup = cleanLookup;
         this.dirtyLookup = dirtyLookup;
         this.fieldTypeAdapters = fieldTypeAdapters;

@@ -1,10 +1,10 @@
 package org.sinytra.adapter.api;
 
+import java.util.function.BiConsumer;
+
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.InsnList;
-
-import java.util.function.BiConsumer;
 
 public interface TypeAdapter {
     Type from();

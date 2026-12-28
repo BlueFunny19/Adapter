@@ -1,5 +1,16 @@
 package org.sinytra.adapter.edit.param;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 import com.mojang.datafixers.util.Pair;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
@@ -13,6 +24,7 @@ import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
+
 import org.sinytra.adapter.analysis.flow.DataFlow;
 import org.sinytra.adapter.analysis.locals.LocalVariableLookup;
 import org.sinytra.adapter.analysis.method.MethodAnalyzer;
@@ -20,21 +32,13 @@ import org.sinytra.adapter.model.param.Annotation;
 import org.sinytra.adapter.model.param.Parameter;
 import org.sinytra.adapter.util.AdapterUtil;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.function.Consumer;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-
 public final class ParamTransformationUtil {
-    public static void updateParameterAnnotationArrays(MethodNode methodNode, int paramCount, Consumer<List<List<AnnotationNode>>> action) {
-        methodNode.visibleParameterAnnotations = updateParameterAnnotations(methodNode.visibleParameterAnnotations, paramCount, action);
-        methodNode.invisibleParameterAnnotations = updateParameterAnnotations(methodNode.invisibleParameterAnnotations, paramCount, action);
+    public static void updateParameterAnnotationArrays(MethodNode methodNode, int paramCount,
+            Consumer<List<List<AnnotationNode>>> action) {
+        methodNode.visibleParameterAnnotations = updateParameterAnnotations(methodNode.visibleParameterAnnotations,
+                paramCount, action);
+        methodNode.invisibleParameterAnnotations = updateParameterAnnotations(methodNode.invisibleParameterAnnotations,
+                paramCount, action);
         // Derive the count from the final descriptor later
         methodNode.visibleAnnotableParameterCount = 0;
         methodNode.invisibleAnnotableParameterCount = 0;
@@ -42,7 +46,8 @@ public final class ParamTransformationUtil {
 
     @Nullable
     @SuppressWarnings("unchecked")
-    private static List<AnnotationNode>[] updateParameterAnnotations(@Nullable List<AnnotationNode>[] annotations, int paramCount, Consumer<List<List<AnnotationNode>>> action) {
+    private static List<AnnotationNode>[] updateParameterAnnotations(@Nullable List<AnnotationNode>[] annotations,
+            int paramCount, Consumer<List<List<AnnotationNode>>> action) {
         if (annotations == null) {
             return null;
         }
@@ -88,12 +93,12 @@ public final class ParamTransformationUtil {
         method.desc = Type.getMethodDescriptor(Type.getReturnType(method.desc), args);
         if (method.localVariables != null) {
             method.localVariables.stream()
-                .filter(local -> local.index == slot)
-                .findFirst()
-                .ifPresent(local -> {
-                    local.desc = type.getDescriptor();
-                    local.signature = null;
-                });
+                    .filter(local -> local.index == slot)
+                    .findFirst()
+                    .ifPresent(local -> {
+                        local.desc = type.getDescriptor();
+                        local.signature = null;
+                    });
         }
         if (castLoads) {
             for (AbstractInsnNode insn : method.instructions) {
@@ -112,26 +117,31 @@ public final class ParamTransformationUtil {
         return lvt;
     }
 
-    public static Map<VarInsnNode, Pair<Integer, Type>> gatherVarMappings(MethodNode method, List<Parameter> cleanParameters, List<Parameter> dirtyParameters, Map<Parameter, Parameter> replacements) {
+    public static Map<VarInsnNode, Pair<Integer, Type>> gatherVarMappings(MethodNode method,
+            List<Parameter> cleanParameters, List<Parameter> dirtyParameters, Map<Parameter, Parameter> replacements) {
         LocalVariableLookup lookup = method.localVariables == null ? null : new LocalVariableLookup(method);
         Map<Integer, Pair<Integer, Type>> map = replacements.entrySet().stream()
-            .map(entry -> {
-                int oldIndex = cleanParameters.indexOf(entry.getKey());
-                if (oldIndex == -1) return null;
+                .map(entry -> {
+                    int oldIndex = cleanParameters.indexOf(entry.getKey());
+                    if (oldIndex == -1)
+                        return null;
 
-                int newIndex = dirtyParameters.indexOf(entry.getValue());
-                if (newIndex == -1) return null;
+                    int newIndex = dirtyParameters.indexOf(entry.getValue());
+                    if (newIndex == -1)
+                        return null;
 
-                LocalVariableNode oldVar = lookup == null ? null : lookup.getByParameterOrdinalOrNull(oldIndex);
-                if (oldVar == null) return null;
+                    LocalVariableNode oldVar = lookup == null ? null : lookup.getByParameterOrdinalOrNull(oldIndex);
+                    if (oldVar == null)
+                        return null;
 
-                LocalVariableNode newVar = lookup.getByParameterOrdinalOrNull(newIndex);
-                if (newVar == null) return null;
+                    LocalVariableNode newVar = lookup.getByParameterOrdinalOrNull(newIndex);
+                    if (newVar == null)
+                        return null;
 
-                return Pair.of(oldVar.index, Pair.of(newVar.index, entry.getValue().type()));
-            })
-            .filter(Objects::nonNull)
-            .collect(Collectors.toMap(Pair::getFirst, Pair::getSecond, (first, second) -> first));
+                    return Pair.of(oldVar.index, Pair.of(newVar.index, entry.getValue().type()));
+                })
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Pair::getFirst, Pair::getSecond, (first, second) -> first));
 
         Map<VarInsnNode, Pair<Integer, Type>> varMap = new HashMap<>();
         for (AbstractInsnNode insn : method.instructions) {
@@ -147,7 +157,8 @@ public final class ParamTransformationUtil {
     }
 
     public static void applyAnnotations(MethodNode method, List<Parameter> parameters) {
-        updateParameterAnnotationArrays(method, Type.getArgumentCount(method.desc), annotations -> {});
+        updateParameterAnnotationArrays(method, Type.getArgumentCount(method.desc), annotations -> {
+        });
 
         for (int i = 0; i < parameters.size(); i++) {
             Parameter param = parameters.get(i);
@@ -157,19 +168,21 @@ public final class ParamTransformationUtil {
             Set<String> descs = param.annotations().stream().map(Annotation::getDesc).collect(Collectors.toSet());
             final int finalI = i;
             Stream.of(method.visibleParameterAnnotations, method.invisibleParameterAnnotations)
-                .filter(arr -> arr != null && finalI < arr.length)
-                .map(arr -> arr[finalI])
-                .filter(Objects::nonNull)
-                .forEach(list -> list.removeIf(n -> descs.contains(n.desc)));
+                    .filter(arr -> arr != null && finalI < arr.length)
+                    .map(arr -> arr[finalI])
+                    .filter(Objects::nonNull)
+                    .forEach(list -> list.removeIf(n -> descs.contains(n.desc)));
 
             for (Annotation annotation : param.annotations()) {
-                AnnotationVisitor visitor = method.visitParameterAnnotation(i, annotation.getDesc(), annotation.isVisible());
+                AnnotationVisitor visitor = method.visitParameterAnnotation(i, annotation.getDesc(),
+                        annotation.isVisible());
                 annotation.accept(visitor);
             }
         }
     }
 
-    public static void retypeVariableAndReceivers(MethodNode methodNode, VarInsnNode targetVarInsn, int newIndex, String newOwner) {
+    public static void retypeVariableAndReceivers(MethodNode methodNode, VarInsnNode targetVarInsn, int newIndex,
+            String newOwner) {
         targetVarInsn.var = newIndex;
         DataFlow.of(methodNode).forEachReceiver((call, receiver) -> {
             if (receiver.contains(targetVarInsn)) {

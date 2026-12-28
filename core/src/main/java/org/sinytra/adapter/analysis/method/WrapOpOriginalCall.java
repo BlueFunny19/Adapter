@@ -1,5 +1,11 @@
 package org.sinytra.adapter.analysis.method;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -7,6 +13,7 @@ import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
+
 import org.sinytra.adapter.analysis.InsnTraversal;
 import org.sinytra.adapter.analysis.flow.DataFlow;
 import org.sinytra.adapter.analysis.flow.DataFlow.Producers;
@@ -14,14 +21,9 @@ import org.sinytra.adapter.model.MethodQualifier;
 import org.sinytra.adapter.model.constant.TypeConstants;
 import org.sinytra.adapter.util.AdapterUtil;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Objects;
-import java.util.stream.Stream;
-
 public record WrapOpOriginalCall(List<CallArg> args) {
-    public static final MethodQualifier QUALIFIER = new MethodQualifier(TypeConstants.OPERATION_TYPE.getDescriptor(), "call", "([Ljava/lang/Object;)Ljava/lang/Object;");
+    public static final MethodQualifier QUALIFIER = new MethodQualifier(TypeConstants.OPERATION_TYPE.getDescriptor(),
+            "call", "([Ljava/lang/Object;)Ljava/lang/Object;");
 
     public static List<List<AbstractInsnNode>> findAll(MethodNode methodNode) {
         return DataFlow.of(methodNode, Producers.COMPUTER).findCallsWithProducers(QUALIFIER);
@@ -29,14 +31,17 @@ public record WrapOpOriginalCall(List<CallArg> args) {
 
     public static List<AbstractInsnNode> findFirstCallInsns(MethodNode methodNode) {
         List<MethodInsnNode> calls = MethodAnalyzer.findCalls(methodNode, QUALIFIER);
-        return calls.isEmpty() ? List.of() : Objects.requireNonNullElseGet(DataFlow.of(methodNode).resolveOperandProducers(calls.getFirst()), List::of);
+        return calls.isEmpty()
+                ? List.of()
+                : Objects.requireNonNullElseGet(DataFlow.of(methodNode).resolveOperandProducers(calls.getFirst()),
+                        List::of);
     }
 
     public static List<AbstractInsnNode> findCallVarInsns(MethodNode methodNode) {
         return MethodAnalyzer.findCalls(methodNode, QUALIFIER).stream()
-            .flatMap(call -> InsnTraversal.untilLabel(call, InsnTraversal.BACKWARD).stream())
-            .filter(AdapterUtil::canHandleLocalVarInsnValue)
-            .toList();
+                .flatMap(call -> InsnTraversal.untilLabel(call, InsnTraversal.BACKWARD).stream())
+                .filter(AdapterUtil::canHandleLocalVarInsnValue)
+                .toList();
     }
 
     @Nullable
@@ -54,12 +59,10 @@ public record WrapOpOriginalCall(List<CallArg> args) {
     public record CallArg(List<AbstractInsnNode> pre, List<AbstractInsnNode> load, List<AbstractInsnNode> post) {
         public static CallArg create(int index, List<AbstractInsnNode> load) {
             List<AbstractInsnNode> pre = List.of(
-                new InsnNode(Opcodes.DUP),
-                AdapterUtil.getIntConstInsn(index)
-            );
+                    new InsnNode(Opcodes.DUP),
+                    AdapterUtil.getIntConstInsn(index));
             List<AbstractInsnNode> post = List.of(
-                new InsnNode(Opcodes.AASTORE)
-            );
+                    new InsnNode(Opcodes.AASTORE));
             return new WrapOpOriginalCall.CallArg(pre, load, post);
         }
 
@@ -76,17 +79,16 @@ public record WrapOpOriginalCall(List<CallArg> args) {
                 return null;
 
             return new CallArg(
-                insns.subList(0, 2),
-                insns.subList(2, insns.size() - 1),
-                List.of(insns.getLast())
-            );
+                    insns.subList(0, 2),
+                    insns.subList(2, insns.size() - 1),
+                    List.of(insns.getLast()));
         }
     }
 
     public List<AbstractInsnNode> merge() {
         return this.args.stream()
-            .flatMap(a -> Stream.of(a.pre, a.load, a.post).flatMap(Collection::stream))
-            .toList();
+                .flatMap(a -> Stream.of(a.pre, a.load, a.post).flatMap(Collection::stream))
+                .toList();
     }
 
     @Nullable

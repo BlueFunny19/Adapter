@@ -1,41 +1,42 @@
 package org.sinytra.adapter.model.param;
 
-import org.objectweb.asm.tree.MethodNode;
-import org.sinytra.adapter.model.param.MethodParameters.ParamGroup;
-
 import java.util.List;
+
+import org.objectweb.asm.tree.MethodNode;
+
+import org.sinytra.adapter.model.param.MethodParameters.ParamGroup;
 
 public record HandlerSignature(List<Slot> slots, ValueSource returns) {
     public enum ParamSource {
-        /// All arguments of the target method
+        /** All arguments of the target method. */
         TARGET_ARGS,
-        /// CI/CIR
+        /** CI/CIR. */
         CALLBACK_INFO,
-        /// The receiver and arguments of the call the @At selects
+        /** The receiver and arguments of the call the {@code @At} selects. */
         CALL_OPERANDS,
-        /// MixinExtras Operation
+        /** MixinExtras Operation. */
         OPERATION,
-        /// A single value the injector modifies
+        /** A single value the injector modifies. */
         VALUE,
-        /// A subset of the target method's arguments
+        /** A subset of the target method's arguments. */
         CAPTURED_TARGET_ARGS,
-        /// Kept unchanged, such as captured locals and sugar
+        /** Kept unchanged, such as captured locals and sugar. */
         KEEP
     }
 
     public enum ValueSource {
         VOID,
-        /// The return type of the call the `@At` selects
+        /** The return type of the call the {@code @At} selects. */
         CALL_RETURN,
-        /// The return type of the target method
+        /** The return type of the target method. */
         TARGET_RETURN,
-        /// An argument of the call the `@At` selects, chosen by the injector
+        /** An argument of the call the {@code @At} selects, chosen by the injector. */
         CALL_ARG,
-        /// A local variable of the target method, chosen by the injector
+        /** A local variable of the target method, chosen by the injector. */
         VARIABLE,
-        /// Whether the wrapped instruction runs
+        /** Whether the wrapped instruction runs. */
         CONDITION,
-        /// The constant the `@Constant` selects
+        /** The constant the {@code @Constant} selects. */
         CONSTANT
     }
 

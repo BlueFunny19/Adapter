@@ -25,6 +25,10 @@
  */
 package org.sinytra.adapter.analysis.compare;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FrameNode;
@@ -43,10 +47,6 @@ import org.objectweb.asm.tree.TableSwitchInsnNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
-
 // Source: https://git.sleeping.town/Nil/NilLoader/src/commit/d66d783a5f7ac72a3688594335b3285fcb975b07/src/main/java/nilloader/api/lib/mini/PatchContext.java
 public class InsnComparator {
     public static final int IGNORE_VAR_INDEX = 0x001;
@@ -57,17 +57,21 @@ public class InsnComparator {
     }
 
     public static boolean insnEqual(AbstractInsnNode a, AbstractInsnNode b, int flags) {
-        if (a == b) return true;
-        if (a == null || b == null) return false;
-        if (a.getClass() != b.getClass()) return false;
-        if (a.getOpcode() != b.getOpcode()) return false;
+        if (a == b)
+            return true;
+        if (a == null || b == null)
+            return false;
+        if (a.getClass() != b.getClass())
+            return false;
+        if (a.getOpcode() != b.getOpcode())
+            return false;
 
         if (a instanceof FieldInsnNode) {
             FieldInsnNode fa = (FieldInsnNode) a;
             FieldInsnNode fb = (FieldInsnNode) b;
             return Objects.equals(fa.owner, fb.owner) &&
-                Objects.equals(fa.name, fb.name) &&
-                Objects.equals(fa.desc, fb.desc);
+                    Objects.equals(fa.name, fb.name) &&
+                    Objects.equals(fa.desc, fb.desc);
         } else if (a instanceof IincInsnNode) {
             IincInsnNode ia = (IincInsnNode) a;
             IincInsnNode ib = (IincInsnNode) b;
@@ -82,9 +86,9 @@ public class InsnComparator {
             InvokeDynamicInsnNode ia = (InvokeDynamicInsnNode) a;
             InvokeDynamicInsnNode ib = (InvokeDynamicInsnNode) b;
             return Objects.equals(ia.bsm, ib.bsm) &&
-                Arrays.equals(ia.bsmArgs, ib.bsmArgs) &&
-                Objects.equals(ia.name, ib.name) &&
-                Objects.equals(ia.desc, ib.desc);
+                    Arrays.equals(ia.bsmArgs, ib.bsmArgs) &&
+                    Objects.equals(ia.name, ib.name) &&
+                    Objects.equals(ia.desc, ib.desc);
         } else if (a instanceof JumpInsnNode || a instanceof LabelNode || a instanceof FrameNode) {
             // no good way to compare label equality
             return true;
@@ -100,15 +104,15 @@ public class InsnComparator {
             LookupSwitchInsnNode la = (LookupSwitchInsnNode) a;
             LookupSwitchInsnNode lb = (LookupSwitchInsnNode) b;
             return insnEqual(la.dflt, lb.dflt) &&
-                Objects.equals(la.keys, lb.keys) &&
-                instructionListsEqual(la.labels, lb.labels);
+                    Objects.equals(la.keys, lb.keys) &&
+                    instructionListsEqual(la.labels, lb.labels);
         } else if (a instanceof MethodInsnNode) {
             MethodInsnNode ma = (MethodInsnNode) a;
             MethodInsnNode mb = (MethodInsnNode) b;
             return Objects.equals(ma.owner, mb.owner) &&
-                Objects.equals(ma.name, mb.name) &&
-                Objects.equals(ma.desc, mb.desc) &&
-                ma.itf == mb.itf;
+                    Objects.equals(ma.name, mb.name) &&
+                    Objects.equals(ma.desc, mb.desc) &&
+                    ma.itf == mb.itf;
         } else if (a instanceof MultiANewArrayInsnNode) {
             MultiANewArrayInsnNode ma = (MultiANewArrayInsnNode) a;
             MultiANewArrayInsnNode mb = (MultiANewArrayInsnNode) b;
@@ -117,9 +121,9 @@ public class InsnComparator {
             TableSwitchInsnNode ta = (TableSwitchInsnNode) a;
             TableSwitchInsnNode tb = (TableSwitchInsnNode) b;
             return ta.min == tb.min &&
-                ta.max == tb.max &&
-                insnEqual(ta.dflt, tb.dflt) &&
-                instructionListsEqual(ta.labels, tb.labels);
+                    ta.max == tb.max &&
+                    insnEqual(ta.dflt, tb.dflt) &&
+                    instructionListsEqual(ta.labels, tb.labels);
         } else if (a instanceof TypeInsnNode) {
             TypeInsnNode ta = (TypeInsnNode) a;
             TypeInsnNode tb = (TypeInsnNode) b;
@@ -132,12 +136,17 @@ public class InsnComparator {
         throw new IllegalArgumentException("Unknown insn type " + a.getClass().getName());
     }
 
-    private static boolean instructionListsEqual(List<? extends AbstractInsnNode> a, List<? extends AbstractInsnNode> b) {
-        if (a == b) return true;
-        if (a == null || b == null) return false;
-        if (a.size() != b.size()) return false;
+    private static boolean instructionListsEqual(List<? extends AbstractInsnNode> a,
+            List<? extends AbstractInsnNode> b) {
+        if (a == b)
+            return true;
+        if (a == null || b == null)
+            return false;
+        if (a.size() != b.size())
+            return false;
         for (int i = 0; i < a.size(); i++) {
-            if (!insnEqual(a.get(i), b.get(i))) return false;
+            if (!insnEqual(a.get(i), b.get(i)))
+                return false;
         }
         return true;
     }

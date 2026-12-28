@@ -1,14 +1,14 @@
 package org.sinytra.adapter.analysis.flow;
 
-import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.tree.AbstractInsnNode;
-import org.objectweb.asm.tree.analysis.SourceInterpreter;
-import org.objectweb.asm.tree.analysis.SourceValue;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.analysis.SourceInterpreter;
+import org.objectweb.asm.tree.analysis.SourceValue;
 
 public class AdvancedSourceInterpreter extends SourceInterpreter {
     private final boolean stable;
@@ -20,12 +20,12 @@ public class AdvancedSourceInterpreter extends SourceInterpreter {
 
     private static boolean isStackOp(int opcode) {
         return opcode == Opcodes.DUP
-            || opcode == Opcodes.DUP_X1
-            || opcode == Opcodes.DUP_X2
-            || opcode == Opcodes.DUP2
-            || opcode == Opcodes.DUP2_X1
-            || opcode == Opcodes.DUP2_X2
-            || opcode == Opcodes.SWAP;
+                || opcode == Opcodes.DUP_X1
+                || opcode == Opcodes.DUP_X2
+                || opcode == Opcodes.DUP2
+                || opcode == Opcodes.DUP2_X1
+                || opcode == Opcodes.DUP2_X2
+                || opcode == Opcodes.SWAP;
     }
 
     private SourceValue copyWithoutStackOps(SourceValue v) {
@@ -65,20 +65,18 @@ public class AdvancedSourceInterpreter extends SourceInterpreter {
     @Override
     public SourceValue binaryOperation(AbstractInsnNode insn, SourceValue v1, SourceValue v2) {
         return super.binaryOperation(
-            insn,
-            copyWithoutStackOps(v1),
-            copyWithoutStackOps(v2)
-        );
+                insn,
+                copyWithoutStackOps(v1),
+                copyWithoutStackOps(v2));
     }
 
     @Override
     public SourceValue ternaryOperation(AbstractInsnNode insn, SourceValue v1, SourceValue v2, SourceValue v3) {
         return super.ternaryOperation(
-            insn,
-            copyWithoutStackOps(v1),
-            copyWithoutStackOps(v2),
-            copyWithoutStackOps(v3)
-        );
+                insn,
+                copyWithoutStackOps(v1),
+                copyWithoutStackOps(v2),
+                copyWithoutStackOps(v3));
     }
 
     @Override

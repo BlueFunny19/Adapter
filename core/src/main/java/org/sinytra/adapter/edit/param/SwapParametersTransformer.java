@@ -1,17 +1,18 @@
 package org.sinytra.adapter.edit.param;
 
-import com.mojang.logging.LogUtils;
-import org.objectweb.asm.Type;
-import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.MethodNode;
-import org.sinytra.adapter.api.PatchResult;
-import org.sinytra.adapter.pipeline.ctx.MixinContext;
-import org.slf4j.Logger;
+import static org.sinytra.adapter.util.AdapterUtil.MIXINPATCH;
 
 import java.util.List;
 import java.util.stream.IntStream;
 
-import static org.sinytra.adapter.util.AdapterUtil.MIXINPATCH;
+import com.mojang.logging.LogUtils;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.slf4j.Logger;
+
+import org.sinytra.adapter.api.PatchResult;
+import org.sinytra.adapter.pipeline.ctx.MixinContext;
 
 public record SwapParametersTransformer(int from, int to) implements ParameterTransformer {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -22,7 +23,8 @@ public record SwapParametersTransformer(int from, int to) implements ParameterTr
     }
 
     @Override
-    public PatchResult apply(ClassNode classNode, MethodNode methodNode, MixinContext context, List<Type> parameters, int offset) {
+    public PatchResult apply(ClassNode classNode, MethodNode methodNode, MixinContext context, List<Type> parameters,
+            int offset) {
         int from = offset + this.from;
         int to = offset + this.to;
         if (from >= parameters.size() || to >= parameters.size()) {
@@ -34,7 +36,8 @@ public record SwapParametersTransformer(int from, int to) implements ParameterTr
         order[to] = from;
         ParamTransformationUtil.reorderParameters(methodNode, parameters, !context.isStatic(), order);
 
-        LOGGER.info(MIXINPATCH, "Swapped parameters at positions {} and {} in {}.{}", from, to, classNode.name, methodNode.name);
+        LOGGER.info(MIXINPATCH, "Swapped parameters at positions {} and {} in {}.{}", from, to, classNode.name,
+                methodNode.name);
         return PatchResult.COMPUTE_FRAMES;
     }
 }

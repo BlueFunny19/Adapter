@@ -1,5 +1,9 @@
 package org.sinytra.adapter.pipeline.manual;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiConsumer;
+
 import org.sinytra.adapter.api.MethodPatch;
 import org.sinytra.adapter.api.MethodTransformer;
 import org.sinytra.adapter.model.config.Configuration;
@@ -8,10 +12,6 @@ import org.sinytra.adapter.model.config.MutableConfiguration;
 import org.sinytra.adapter.pipeline.Recipe;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.pipeline.resolver.Resolver;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.BiConsumer;
 
 public class MethodPatchResolver implements Resolver {
     private final List<MethodPatch> patches;

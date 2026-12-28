@@ -1,8 +1,11 @@
 package org.sinytra.adapter.pipeline;
 
+import java.util.Objects;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
+
 import org.sinytra.adapter.analysis.locals.LocalVariableLookup;
 import org.sinytra.adapter.analysis.method.MethodLocator;
 import org.sinytra.adapter.model.MethodQualifier;
@@ -14,8 +17,6 @@ import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.pipeline.processor.Processors;
 import org.sinytra.adapter.pipeline.resolver.Resolvers;
 import org.sinytra.adapter.util.Cached;
-
-import java.util.Objects;
 
 /**
  * Defines the initial and desired states, which include mixin method metadata and per-mixin-type variables.
@@ -35,14 +36,18 @@ public final class Recipe {
     private final Cached<LocalVariableLookup> dirtyLocalsTable;
 
     /**
-     * @param clean original state before patching
-     * @param dirty desired state necessary to fix the mixin
+     * @param clean
+     *            original state before patching
+     * @param dirty
+     *            desired state necessary to fix the mixin
      */
-    public Recipe(Configuration clean, Configuration dirty, Resolvers resolvers, Processors processors, MixinContext context) {
+    public Recipe(Configuration clean, Configuration dirty, Resolvers resolvers, Processors processors,
+            MixinContext context) {
         this(clean, dirty, resolvers, processors, context, null);
     }
 
-    private Recipe(Configuration clean, Configuration dirty, Resolvers resolvers, Processors processors, MixinContext context, @Nullable Recipe original) {
+    private Recipe(Configuration clean, Configuration dirty, Resolvers resolvers, Processors processors,
+            MixinContext context, @Nullable Recipe original) {
         this.clean = clean;
         this.dirty = dirty;
         this.resolvers = resolvers;
@@ -59,7 +64,8 @@ public final class Recipe {
             this.cleanLocalsTable = Cached.of(() -> getLocalsTable(getCleanTarget()));
         }
 
-        this.dirtyTarget = Cached.keyed(this::getDirtyTargetQualifier, target -> findTarget(context.dirtyMethods(), target));
+        this.dirtyTarget = Cached.keyed(this::getDirtyTargetQualifier,
+                target -> findTarget(context.dirtyMethods(), target));
         this.dirtyLocalsTable = Cached.keyed(this::getDirtyTarget, target -> getLocalsTable(target));
     }
 
@@ -67,7 +73,8 @@ public final class Recipe {
     private MethodQualifier getDirtyTargetQualifier() {
         MethodQualifier target = this.dirty.getTargetMethod();
         String targetClass = this.dirty.getTargetClass();
-        if (target != null && target.owner() == null && targetClass != null && !targetClass.equals(this.clean.getTargetClass())) {
+        if (target != null && target.owner() == null && targetClass != null
+                && !targetClass.equals(this.clean.getTargetClass())) {
             return target.withOwner(Type.getObjectType(targetClass));
         }
         return target;
@@ -148,14 +155,16 @@ public final class Recipe {
 
     @Override
     public boolean equals(Object obj) {
-        if (obj == this) return true;
-        if (obj == null || obj.getClass() != this.getClass()) return false;
+        if (obj == this)
+            return true;
+        if (obj == null || obj.getClass() != this.getClass())
+            return false;
         var that = (Recipe) obj;
         return Objects.equals(this.clean, that.clean) &&
-            Objects.equals(this.dirty, that.dirty) &&
-            Objects.equals(this.resolvers, that.resolvers) &&
-            Objects.equals(this.processors, that.processors) &&
-            Objects.equals(this.context, that.context);
+                Objects.equals(this.dirty, that.dirty) &&
+                Objects.equals(this.resolvers, that.resolvers) &&
+                Objects.equals(this.processors, that.processors) &&
+                Objects.equals(this.context, that.context);
     }
 
     @Override
@@ -166,11 +175,11 @@ public final class Recipe {
     @Override
     public String toString() {
         return "Recipe[" +
-            "clean=" + clean + ", " +
-            "dirty=" + dirty + ", " +
-            "resolvers=" + resolvers + ", " +
-            "processors=" + processors + ", " +
-            "context=" + context + ']';
+                "clean=" + clean + ", " +
+                "dirty=" + dirty + ", " +
+                "resolvers=" + resolvers + ", " +
+                "processors=" + processors + ", " +
+                "context=" + context + ']';
     }
 
 }

@@ -1,20 +1,21 @@
 package org.sinytra.adapter.analysis.params;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
+
 import org.sinytra.adapter.edit.param.InjectParameterTransform;
 import org.sinytra.adapter.edit.param.MoveParametersTransformer;
 import org.sinytra.adapter.edit.param.ParameterTransformer;
 import org.sinytra.adapter.edit.param.RemoveParameterTransformer;
 import org.sinytra.adapter.edit.param.ReplaceParametersTransformer;
 import org.sinytra.adapter.edit.param.SwapParametersTransformer;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 public class ParamDiffResolver {
     private static class PositionedParam {
@@ -37,8 +38,8 @@ public class ParamDiffResolver {
         public ParamEvalResult(List<Type> original, List<ParamState> params) {
             this.original = new ReferenceArrayList<>(original);
             this.params = params.stream()
-                .filter(s -> s.cleanIndex != -1)
-                .collect(Collectors.toUnmodifiableMap(p -> p.cleanIndex, Function.identity()));
+                    .filter(s -> s.cleanIndex != -1)
+                    .collect(Collectors.toUnmodifiableMap(p -> p.cleanIndex, Function.identity()));
         }
 
         @Nullable

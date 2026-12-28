@@ -1,18 +1,21 @@
 package org.sinytra.adapter.edit.param;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.analysis.flow.DataFlow;
 import org.sinytra.adapter.model.MethodQualifier;
 import org.sinytra.adapter.model.constant.TypeConstants;
 import org.sinytra.adapter.util.AdapterUtil;
 
-import java.util.LinkedHashSet;
-import java.util.Set;
-
 public class ModifyArgsOffsetUpgrader {
-    private static final MethodQualifier ARGS_GET = new MethodQualifier(TypeConstants.ARGS_TYPE.getDescriptor(), "get", "(I)Ljava/lang/Object;");
-    private static final MethodQualifier ARGS_SET = new MethodQualifier(TypeConstants.ARGS_TYPE.getDescriptor(), "set", "(ILjava/lang/Object;)V");
+    private static final MethodQualifier ARGS_GET = new MethodQualifier(TypeConstants.ARGS_TYPE.getDescriptor(), "get",
+            "(I)Ljava/lang/Object;");
+    private static final MethodQualifier ARGS_SET = new MethodQualifier(TypeConstants.ARGS_TYPE.getDescriptor(), "set",
+            "(ILjava/lang/Object;)V");
 
     public static boolean upgradeAfterParamInsert(MethodNode methodNode, int index) {
         Set<AbstractInsnNode> insns = new LinkedHashSet<>();

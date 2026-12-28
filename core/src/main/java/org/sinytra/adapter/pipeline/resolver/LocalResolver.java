@@ -2,6 +2,7 @@ package org.sinytra.adapter.pipeline.resolver;
 
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
+
 import org.sinytra.adapter.analysis.injection.InjectionQuery;
 import org.sinytra.adapter.model.TargetPair;
 import org.sinytra.adapter.model.ann.AtData;
@@ -19,8 +20,7 @@ public final class LocalResolver implements Resolver {
         Configuration dirty = recipe.dirty();
         AtData at = dirty.getAtData();
         if (at == null || !recipe.clean().hasProperty(MixinKeys.ORDINAL) && !recipe.clean().hasProperty(MixinKeys.INDEX)
-            || dirty.hasProperty(MixinKeys.ORDINAL) || dirty.hasProperty(MixinKeys.INDEX)
-        ) {
+                || dirty.hasProperty(MixinKeys.ORDINAL) || dirty.hasProperty(MixinKeys.INDEX)) {
             return ResolutionResult.pass();
         }
 

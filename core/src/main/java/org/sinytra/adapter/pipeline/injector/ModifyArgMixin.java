@@ -1,10 +1,18 @@
 package org.sinytra.adapter.pipeline.injector;
 
-import org.sinytra.adapter.model.RelocationPlan;
+import static org.sinytra.adapter.model.config.key.MixinKeys.INDEX;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.VALUE;
+import static org.sinytra.adapter.model.param.HandlerSignature.slot;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.SINGLE_ANY;
+
+import java.util.List;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
+
 import org.sinytra.adapter.api.TypeAdapter;
 import org.sinytra.adapter.model.MethodQualifier;
+import org.sinytra.adapter.model.RelocationPlan;
 import org.sinytra.adapter.model.ann.AtData;
 import org.sinytra.adapter.model.config.Configuration;
 import org.sinytra.adapter.model.config.ConfigurationTemplates;
@@ -20,23 +28,15 @@ import org.sinytra.adapter.pipeline.TxResult;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.pipeline.resolver.Resolvers;
 
-import java.util.List;
-
-import static org.sinytra.adapter.model.config.key.MixinKeys.INDEX;
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.VALUE;
-import static org.sinytra.adapter.model.param.HandlerSignature.slot;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.SINGLE_ANY;
-
 public class ModifyArgMixin extends AbstractMixinType {
     private static final PropertyContainerTemplate TEMPLATE = ConfigurationTemplates.MIXIN_AT.extend()
-        .keys(MixinKeys.INDEX)
-        .pluralKeys(MixinKeys.TARGET_METHOD)
-        .build();
+            .keys(MixinKeys.INDEX)
+            .pluralKeys(MixinKeys.TARGET_METHOD)
+            .build();
 
     private static final HandlerSignature SIGNATURE = HandlerSignature.of(
-        ValueSource.CALL_ARG,
-        slot(SINGLE_ANY, VALUE)
-    );
+            ValueSource.CALL_ARG,
+            slot(SINGLE_ANY, VALUE));
 
     public ModifyArgMixin() {
         super(TEMPLATE);
@@ -57,7 +57,8 @@ public class ModifyArgMixin extends AbstractMixinType {
 
         List<Type> callArgs = Parameters.getParameterTypes(desc);
         List<Type> handlerArgs = Parameters.getParameterTypes(context.methodNode().desc);
-        boolean allArgs = callArgs.size() > 1 && handlerArgs.size() >= callArgs.size() && handlerArgs.subList(0, callArgs.size()).equals(callArgs);
+        boolean allArgs = callArgs.size() > 1 && handlerArgs.size() >= callArgs.size()
+                && handlerArgs.subList(0, callArgs.size()).equals(callArgs);
         return allArgs ? null : RelocationPlan.Passthrough.KEEP_VALUE;
     }
 
@@ -90,10 +91,12 @@ public class ModifyArgMixin extends AbstractMixinType {
     }
 
     @Nullable
-    private static Type findArgType(MixinContext context, AtData cleanAtData, AtData atData, Configuration clean, Configuration dirty) {
+    private static Type findArgType(MixinContext context, AtData cleanAtData, AtData atData, Configuration clean,
+            Configuration dirty) {
         MethodQualifier cleanQualifier = cleanAtData.getTargetQualifier().orElse(null);
         MethodQualifier dirtyQualifier = atData.getTargetQualifier().orElse(null);
-        if (cleanQualifier != null && dirtyQualifier != null && cleanQualifier.desc() != null && dirtyQualifier.desc() != null) {
+        if (cleanQualifier != null && dirtyQualifier != null && cleanQualifier.desc() != null
+                && dirtyQualifier.desc() != null) {
             List<Type> cleanArgs = Parameters.getParameterTypes(cleanQualifier.desc());
             List<Type> dirtyArgs = Parameters.getParameterTypes(dirtyQualifier.desc());
 

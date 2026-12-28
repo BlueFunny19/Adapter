@@ -1,10 +1,5 @@
 package org.sinytra.adapter.model.param;
 
-import com.google.common.collect.ImmutableMap;
-import org.objectweb.asm.Type;
-import org.objectweb.asm.tree.MethodNode;
-import org.sinytra.adapter.model.constant.TypeConstants;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -12,22 +7,32 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
 
+import com.google.common.collect.ImmutableMap;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.MethodNode;
+
+import org.sinytra.adapter.model.constant.TypeConstants;
+
 public class MethodParameters implements Copiable<MethodParameters> {
 
     public enum ParamGroupType {
-        SINGLE,
-        VARIABLE
+        SINGLE, VARIABLE
     }
 
     public record ParamGroup(ParamGroupType type, String name, Predicate<Parameter> predicate) {
-        public static final ParamGroup METHOD_PARAMS = new ParamGroup(ParamGroupType.VARIABLE, "method_params", i -> true);
-        public static final ParamGroup CAPTURED_PARAMS = new ParamGroup(ParamGroupType.VARIABLE, "captured_params", i -> !i.isLocalOrShare());
+        public static final ParamGroup METHOD_PARAMS = new ParamGroup(ParamGroupType.VARIABLE, "method_params",
+                i -> true);
+        public static final ParamGroup CAPTURED_PARAMS = new ParamGroup(ParamGroupType.VARIABLE, "captured_params",
+                i -> !i.isLocalOrShare());
 
         public static final ParamGroup SINGLE_ANY = new ParamGroup(ParamGroupType.SINGLE, "single_any", i -> true);
-        public static final ParamGroup CI_CIR = new ParamGroup(ParamGroupType.SINGLE, "ci_cir", i -> i.type().equals(TypeConstants.CI_TYPE) || i.type().equals(TypeConstants.CIR_TYPE));
-        public static final ParamGroup OPERATION = new ParamGroup(ParamGroupType.SINGLE, "operation", i -> i.type().equals(TypeConstants.OPERATION_TYPE));
+        public static final ParamGroup CI_CIR = new ParamGroup(ParamGroupType.SINGLE, "ci_cir",
+                i -> i.type().equals(TypeConstants.CI_TYPE) || i.type().equals(TypeConstants.CIR_TYPE));
+        public static final ParamGroup OPERATION = new ParamGroup(ParamGroupType.SINGLE, "operation",
+                i -> i.type().equals(TypeConstants.OPERATION_TYPE));
 
-        public static final ParamGroup LOCALS = new ParamGroup(ParamGroupType.VARIABLE, "locals", Parameter::isLocalOrShare);
+        public static final ParamGroup LOCALS = new ParamGroup(ParamGroupType.VARIABLE, "locals",
+                Parameter::isLocalOrShare);
 
         public static final ParamGroup REMAINING = new ParamGroup(ParamGroupType.VARIABLE, "remaining", i -> true);
     }
@@ -40,9 +45,10 @@ public class MethodParameters implements Copiable<MethodParameters> {
         this(groups, order, new HashMap<>());
     }
 
-    private MethodParameters(Map<ParamGroup, List<Parameter>> groups, List<ParamGroup> order, Map<Parameter, Parameter> mapping) {
+    private MethodParameters(Map<ParamGroup, List<Parameter>> groups, List<ParamGroup> order,
+            Map<Parameter, Parameter> mapping) {
         this.groups = new HashMap<>();
-        groups.forEach((k,v) -> this.groups.put(k, new ArrayList<>(v)));
+        groups.forEach((k, v) -> this.groups.put(k, new ArrayList<>(v)));
 
         this.order = order;
         this.mapping = mapping;
@@ -62,8 +68,8 @@ public class MethodParameters implements Copiable<MethodParameters> {
 
     public List<Type> getTypes(ParamGroup group) {
         return get(group).stream()
-            .map(Parameter::type)
-            .toList();
+                .map(Parameter::type)
+                .toList();
     }
 
     public List<Parameter> get(ParamGroup group) {
@@ -89,8 +95,8 @@ public class MethodParameters implements Copiable<MethodParameters> {
 
     public List<Type> mergeTypes() {
         return merge().stream()
-            .map(Parameter::type)
-            .toList();
+                .map(Parameter::type)
+                .toList();
     }
 
     public List<Parameter> merge() {
@@ -116,9 +122,9 @@ public class MethodParameters implements Copiable<MethodParameters> {
     }
 
     public MethodParameters.Builder mutableCopy() {
-         MethodParameters.Builder builder = builder();
-         this.order.forEach(group -> builder.put(group, new ArrayList<>(this.groups.get(group))));
-         return builder;
+        MethodParameters.Builder builder = builder();
+        this.order.forEach(group -> builder.put(group, new ArrayList<>(this.groups.get(group))));
+        return builder;
     }
 
     public static MethodParameters create(MethodNode method, List<ParamGroup> groups) {
@@ -158,7 +164,7 @@ public class MethodParameters implements Copiable<MethodParameters> {
                         // Two subsequent groups cannot both match a parameter
                         else {
                             throw new IllegalStateException("Ambiguous match for param %s in groups %s and %s"
-                                .formatted(param.type(), group.name(), groups.get(groupIndex + 1).name()));
+                                    .formatted(param.type(), group.name(), groups.get(groupIndex + 1).name()));
                         }
                     }
 
@@ -210,14 +216,15 @@ public class MethodParameters implements Copiable<MethodParameters> {
         }
 
         public Builder putRemaining(MethodParameters source) {
-            return source.has(ParamGroup.REMAINING) ? put(ParamGroup.REMAINING, source.get(ParamGroup.REMAINING)) : this;
+            return source.has(ParamGroup.REMAINING)
+                    ? put(ParamGroup.REMAINING, source.get(ParamGroup.REMAINING))
+                    : this;
         }
 
         public MethodParameters build() {
             return new MethodParameters(
-                this.groups,
-                this.order
-            );
+                    this.groups,
+                    this.order);
         }
     }
 }

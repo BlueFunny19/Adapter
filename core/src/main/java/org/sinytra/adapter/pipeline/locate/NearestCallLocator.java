@@ -1,15 +1,16 @@
 package org.sinytra.adapter.pipeline.locate;
 
+import java.util.List;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+
 import org.sinytra.adapter.analysis.compare.MethodAlignment;
 import org.sinytra.adapter.pipeline.Recipe;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.util.OpcodeUtil;
-
-import java.util.List;
 
 public final class NearestCallLocator implements Locator {
     @Override

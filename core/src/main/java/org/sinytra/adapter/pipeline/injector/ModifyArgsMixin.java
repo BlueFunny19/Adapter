@@ -1,7 +1,15 @@
 package org.sinytra.adapter.pipeline.injector;
 
-import org.sinytra.adapter.model.RelocationPlan;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CAPTURED_TARGET_ARGS;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.KEEP;
+import static org.sinytra.adapter.model.param.HandlerSignature.slot;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CAPTURED_PARAMS;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.SINGLE_ANY;
+
+import java.util.Objects;
+
 import org.sinytra.adapter.model.MethodQualifier;
+import org.sinytra.adapter.model.RelocationPlan;
 import org.sinytra.adapter.model.ann.AtData;
 import org.sinytra.adapter.model.config.Configuration;
 import org.sinytra.adapter.model.config.ConfigurationTemplates;
@@ -15,24 +23,15 @@ import org.sinytra.adapter.pipeline.TxResult;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.pipeline.resolver.Resolvers;
 
-import java.util.Objects;
-
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CAPTURED_TARGET_ARGS;
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.KEEP;
-import static org.sinytra.adapter.model.param.HandlerSignature.slot;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CAPTURED_PARAMS;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.SINGLE_ANY;
-
 public class ModifyArgsMixin extends AbstractMixinType {
     private static final PropertyContainerTemplate TEMPLATE = ConfigurationTemplates.MIXIN_AT.extend()
-        .pluralKeys(MixinKeys.TARGET_METHOD)
-        .build();
+            .pluralKeys(MixinKeys.TARGET_METHOD)
+            .build();
 
     private static final HandlerSignature SIGNATURE = HandlerSignature.of(
-        ValueSource.VOID,
-        slot(SINGLE_ANY, KEEP),
-        slot(CAPTURED_PARAMS, CAPTURED_TARGET_ARGS)
-    );
+            ValueSource.VOID,
+            slot(SINGLE_ANY, KEEP),
+            slot(CAPTURED_PARAMS, CAPTURED_TARGET_ARGS));
 
     public ModifyArgsMixin() {
         super(TEMPLATE);

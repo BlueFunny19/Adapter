@@ -1,6 +1,11 @@
 package org.sinytra.adapter.pipeline.ctx;
 
+import java.util.Collection;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import org.jetbrains.annotations.Nullable;
+
 import org.sinytra.adapter.analysis.method.InheritanceHandler;
 import org.sinytra.adapter.api.AuditTrail;
 import org.sinytra.adapter.api.BytecodeFixerUpper;
@@ -12,10 +17,6 @@ import org.sinytra.adapter.api.RefmapHolder;
 import org.sinytra.adapter.edit.MixinClassGeneratorImpl;
 import org.sinytra.adapter.pipeline.audit.AuditTrailImpl;
 import org.sinytra.adapter.util.AdapterUtil;
-
-import java.util.Collection;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 public final class PatchEnvironmentImpl implements PatchEnvironment {
     private final RefmapHolder refmapHolder;
@@ -30,14 +31,13 @@ public final class PatchEnvironmentImpl implements PatchEnvironment {
     private final Map<ClassLookup, InheritanceHandler> inheritanceHandlers = new ConcurrentHashMap<>();
 
     public PatchEnvironmentImpl(
-        RefmapHolder refmapHolder,
-        ClassLookup cleanClassLookup, ClassLookup dirtyClassLookup,
-        @Nullable BytecodeFixerUpper bytecodeFixerUpper,
-        MixinClassGenerator classGenerator,
-        int fabricLVTCompatibility,
-        AuditTrail auditTrail,
-        @Nullable Collection<String> pkgNamespaces
-    ) {
+            RefmapHolder refmapHolder,
+            ClassLookup cleanClassLookup, ClassLookup dirtyClassLookup,
+            @Nullable BytecodeFixerUpper bytecodeFixerUpper,
+            MixinClassGenerator classGenerator,
+            int fabricLVTCompatibility,
+            AuditTrail auditTrail,
+            @Nullable Collection<String> pkgNamespaces) {
         this.refmapHolder = refmapHolder;
         this.cleanClassLookup = cleanClassLookup;
         this.dirtyClassLookup = dirtyClassLookup;
@@ -48,12 +48,18 @@ public final class PatchEnvironmentImpl implements PatchEnvironment {
         this.pkgNamespaces = pkgNamespaces;
     }
 
-    public PatchEnvironmentImpl(RefmapHolder refmapHolder, ClassLookup cleanClassLookup, @Nullable BytecodeFixerUpper bytecodeFixerUpper, int fabricLVTCompatibility, AuditTrail auditTrail, @Nullable Collection<String> pkgNamespaces) {
-        this(refmapHolder, cleanClassLookup, MixinClassLookup.INSTANCE, bytecodeFixerUpper, new MixinClassGeneratorImpl(MixinClassLookup.INSTANCE), fabricLVTCompatibility, auditTrail, pkgNamespaces);
+    public PatchEnvironmentImpl(RefmapHolder refmapHolder, ClassLookup cleanClassLookup,
+            @Nullable BytecodeFixerUpper bytecodeFixerUpper, int fabricLVTCompatibility, AuditTrail auditTrail,
+            @Nullable Collection<String> pkgNamespaces) {
+        this(refmapHolder, cleanClassLookup, MixinClassLookup.INSTANCE, bytecodeFixerUpper,
+                new MixinClassGeneratorImpl(MixinClassLookup.INSTANCE), fabricLVTCompatibility, auditTrail,
+                pkgNamespaces);
     }
 
-    public PatchEnvironmentImpl(RefmapHolder refmapHolder, ClassLookup cleanClassLookup, ClassLookup dirtyClassLookup, @Nullable BytecodeFixerUpper bytecodeFixerUpper, int fabricLVTCompatibility) {
-        this(refmapHolder, cleanClassLookup, dirtyClassLookup, bytecodeFixerUpper, new MixinClassGeneratorImpl(dirtyClassLookup), fabricLVTCompatibility, new AuditTrailImpl(), null);
+    public PatchEnvironmentImpl(RefmapHolder refmapHolder, ClassLookup cleanClassLookup, ClassLookup dirtyClassLookup,
+            @Nullable BytecodeFixerUpper bytecodeFixerUpper, int fabricLVTCompatibility) {
+        this(refmapHolder, cleanClassLookup, dirtyClassLookup, bytecodeFixerUpper,
+                new MixinClassGeneratorImpl(dirtyClassLookup), fabricLVTCompatibility, new AuditTrailImpl(), null);
     }
 
     @Override

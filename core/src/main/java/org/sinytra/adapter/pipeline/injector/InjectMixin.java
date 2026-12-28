@@ -1,8 +1,20 @@
 package org.sinytra.adapter.pipeline.injector;
 
-import org.sinytra.adapter.model.RelocationPlan;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CALLBACK_INFO;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.KEEP;
+import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.TARGET_ARGS;
+import static org.sinytra.adapter.model.param.HandlerSignature.slot;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CI_CIR;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.LOCALS;
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.METHOD_PARAMS;
+
+import java.util.List;
+import java.util.Objects;
+
 import org.objectweb.asm.Type;
+
 import org.sinytra.adapter.model.MethodQualifier;
+import org.sinytra.adapter.model.RelocationPlan;
 import org.sinytra.adapter.model.Targets;
 import org.sinytra.adapter.model.config.Configuration;
 import org.sinytra.adapter.model.config.ConfigurationTemplates;
@@ -23,29 +35,17 @@ import org.sinytra.adapter.pipeline.locate.ScopeSearch;
 import org.sinytra.adapter.pipeline.resolver.InjectionPointResolver;
 import org.sinytra.adapter.pipeline.resolver.Resolvers;
 
-import java.util.List;
-import java.util.Objects;
-
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.CALLBACK_INFO;
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.KEEP;
-import static org.sinytra.adapter.model.param.HandlerSignature.ParamSource.TARGET_ARGS;
-import static org.sinytra.adapter.model.param.HandlerSignature.slot;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CI_CIR;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.LOCALS;
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.METHOD_PARAMS;
-
 public class InjectMixin extends AbstractMixinType {
     private static final PropertyContainerTemplate TEMPLATE = ConfigurationTemplates.MIXIN_AT.extend()
-        .keys(MixinKeys.SLICES, MixinKeys.CANCELLABLE)
-        .pluralKeys(MixinKeys.TARGET_METHOD, MixinKeys.TARGET_AT)
-        .build();
+            .keys(MixinKeys.SLICES, MixinKeys.CANCELLABLE)
+            .pluralKeys(MixinKeys.TARGET_METHOD, MixinKeys.TARGET_AT)
+            .build();
 
     private static final HandlerSignature SIGNATURE = HandlerSignature.of(
-        ValueSource.VOID,
-        slot(METHOD_PARAMS, TARGET_ARGS),
-        slot(CI_CIR, CALLBACK_INFO),
-        slot(LOCALS, KEEP)
-    );
+            ValueSource.VOID,
+            slot(METHOD_PARAMS, TARGET_ARGS),
+            slot(CI_CIR, CALLBACK_INFO),
+            slot(LOCALS, KEEP));
 
     public InjectMixin() {
         super(TEMPLATE);
@@ -65,13 +65,13 @@ public class InjectMixin extends AbstractMixinType {
     public TxResult preProcess(MixinContext context, MutableConfiguration clean, Resolvers resolvers) {
         // An @Inject only needs a position, so it can fall back to the nearest call
         resolvers.getOrThrow(InjectionPointResolver.class)
-            .addChain(new LocatorChain(List.of(new NearestCallLocator()), ScopeSearch.Reach.TARGET));
+                .addChain(new LocatorChain(List.of(new NearestCallLocator()), ScopeSearch.Reach.TARGET));
 
         clean.setParameters(SIGNATURE.parse(context.methodNode()));
 
         // TODO Handle slices
-//        mixin.getProperty(Configuration.Keys.SLICES)
-//            .ifPresent(p -> clean.setProperty(Configuration.Keys.SLICES, p));
+        // mixin.getProperty(Configuration.Keys.SLICES)
+        // .ifPresent(p -> clean.setProperty(Configuration.Keys.SLICES, p));
 
         return TxResult.SUCCESS;
     }
@@ -90,7 +90,8 @@ public class InjectMixin extends AbstractMixinType {
         }
 
         // Process static modifier
-        if (!clean.getProperty(ControlKeys.STATIC).orElse(false) && dirty.getProperty(ControlKeys.STATIC).orElse(false)) {
+        if (!clean.getProperty(ControlKeys.STATIC).orElse(false)
+                && dirty.getProperty(ControlKeys.STATIC).orElse(false)) {
             List<Type> types = context.targetTypes();
             if (types.size() != 1) {
                 return TxResult.FAIL;
@@ -107,11 +108,13 @@ public class InjectMixin extends AbstractMixinType {
     private boolean sameTarget(Recipe recipe) {
         MethodQualifier cleanQ = recipe.clean().getTargetMethod();
         MethodQualifier dirtyQ = recipe.dirty().getTargetMethod();
-        if (cleanQ != null && dirtyQ != null && Objects.equals(cleanQ.name(), dirtyQ.name()) && Objects.equals(cleanQ.desc(), dirtyQ.desc())) {
+        if (cleanQ != null && dirtyQ != null && Objects.equals(cleanQ.name(), dirtyQ.name())
+                && Objects.equals(cleanQ.desc(), dirtyQ.desc())) {
             return true;
         }
 
         Targets targets = recipe.targets();
-        return targets != null && MethodQualifier.create(targets.clean().methodNode()).matches(MethodQualifier.create(targets.dirty().methodNode()));
+        return targets != null && MethodQualifier.create(targets.clean().methodNode())
+                .matches(MethodQualifier.create(targets.dirty().methodNode()));
     }
 }

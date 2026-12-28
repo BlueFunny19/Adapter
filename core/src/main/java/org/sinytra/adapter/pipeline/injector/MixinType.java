@@ -1,6 +1,10 @@
 package org.sinytra.adapter.pipeline.injector;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 import org.jetbrains.annotations.Nullable;
+
 import org.sinytra.adapter.model.RelocationPlan;
 import org.sinytra.adapter.model.config.Configuration;
 import org.sinytra.adapter.model.config.MutableConfiguration;
@@ -10,9 +14,6 @@ import org.sinytra.adapter.pipeline.Recipe;
 import org.sinytra.adapter.pipeline.TxResult;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.pipeline.resolver.Resolvers;
-
-import java.util.EnumSet;
-import java.util.Set;
 
 /**
  * Handles configuration and behavior specific to a Mixin type

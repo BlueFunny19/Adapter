@@ -1,11 +1,12 @@
 package org.sinytra.adapter.api;
 
+import java.util.List;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
-import org.sinytra.adapter.pipeline.ctx.PatchContextImpl;
 
-import java.util.List;
+import org.sinytra.adapter.pipeline.ctx.PatchContextImpl;
 
 public interface ClassPatchContext {
     static ClassPatchContext of(ClassNode classNode, List<Type> targetTypes, PatchEnvironment environment) {

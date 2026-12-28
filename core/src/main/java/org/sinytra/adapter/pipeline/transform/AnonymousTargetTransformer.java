@@ -1,5 +1,12 @@
 package org.sinytra.adapter.pipeline.transform;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -8,6 +15,7 @@ import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InnerClassNode;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.api.ClassLookup;
 import org.sinytra.adapter.api.ClassPatchContext;
 import org.sinytra.adapter.api.ClassTransformer;
@@ -18,13 +26,6 @@ import org.sinytra.adapter.model.config.key.MixinKeys;
 import org.sinytra.adapter.pipeline.MixinParser;
 import org.sinytra.adapter.pipeline.ctx.PatchContext;
 import org.sinytra.adapter.util.AdapterUtil;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 public class AnonymousTargetTransformer implements ClassTransformer {
     @Override
@@ -42,7 +43,8 @@ public class AnonymousTargetTransformer implements ClassTransformer {
             result = PatchResult.APPLY;
         }
 
-        ClassNode targetClass = context.environment().dirtyClassLookup().getClass(target.getInternalName()).orElse(null);
+        ClassNode targetClass = context.environment().dirtyClassLookup().getClass(target.getInternalName())
+                .orElse(null);
         if (targetClass != null && renameShadowFields(classNode, targetClass, context)) {
             result = PatchResult.APPLY;
         }
@@ -73,9 +75,10 @@ public class AnonymousTargetTransformer implements ClassTransformer {
         for (InnerClassNode innerClass : outerClass.innerClasses) {
             if (AdapterUtil.isAnonymousClass(innerClass.name)) {
                 lookup.getClass(innerClass.name)
-                    .filter(inner -> anonymousClass.outerClass.equals(inner.outerClass) && anonymousClass.outerMethod.equals(inner.outerMethod)
-                        && anonymousClass.outerMethodDesc.equals(inner.outerMethodDesc))
-                    .ifPresent(inner -> classes.add(inner.name));
+                        .filter(inner -> anonymousClass.outerClass.equals(inner.outerClass)
+                                && anonymousClass.outerMethod.equals(inner.outerMethod)
+                                && anonymousClass.outerMethodDesc.equals(inner.outerMethodDesc))
+                        .ifPresent(inner -> classes.add(inner.name));
             }
         }
         classes.sort(Comparator.comparingInt(name -> Integer.parseInt(name.substring(name.lastIndexOf('$') + 1))));
@@ -86,23 +89,28 @@ public class AnonymousTargetTransformer implements ClassTransformer {
         ClassTarget classTarget = context.classTarget();
         classTarget.set(to);
         for (MethodNode method : classNode.methods) {
-            MixinParser.MixinMethodHandle handle = MixinParser.parseMixin(classTarget, method, context, context.environment());
-            if (handle == null) continue;
+            MixinParser.MixinMethodHandle handle = MixinParser.parseMixin(classTarget, method, context,
+                    context.environment());
+            if (handle == null)
+                continue;
 
             handle.properties().getProperty(MixinKeys.TARGET_METHOD)
-                .filter(q -> from.getDescriptor().equals(q.owner()))
-                .map(q -> handle.properties().serialize(MixinKeys.TARGET_METHOD, q.withOwner(to)))
-                .ifPresent(q -> handle.methodAnnotation().setOrAppendNonNull(MixinKeys.TARGET_METHOD.name(), q));
+                    .filter(q -> from.getDescriptor().equals(q.owner()))
+                    .map(q -> handle.properties().serialize(MixinKeys.TARGET_METHOD, q.withOwner(to)))
+                    .ifPresent(q -> handle.methodAnnotation().setOrAppendNonNull(MixinKeys.TARGET_METHOD.name(), q));
         }
-        context.environment().auditTrail().recordAudit(this, classNode, "Retarget anonymous class %s to %s", from.getInternalName(), to.getInternalName());
+        context.environment().auditTrail().recordAudit(this, classNode, "Retarget anonymous class %s to %s",
+                from.getInternalName(), to.getInternalName());
     }
 
     private boolean renameShadowFields(ClassNode classNode, ClassNode targetClass, ClassPatchContext context) {
-        Map<String, List<FieldNode>> targetFields = targetClass.fields.stream().collect(Collectors.groupingBy(field -> field.desc));
+        Map<String, List<FieldNode>> targetFields = targetClass.fields.stream()
+                .collect(Collectors.groupingBy(field -> field.desc));
         Map<String, String> renames = new HashMap<>();
         for (FieldNode field : classNode.fields) {
             List<FieldNode> candidates = targetFields.getOrDefault(field.desc, List.of());
-            if (AdapterUtil.isShadowField(field) && candidates.size() == 1 && !candidates.getFirst().name.equals(field.name)) {
+            if (AdapterUtil.isShadowField(field) && candidates.size() == 1
+                    && !candidates.getFirst().name.equals(field.name)) {
                 renames.put(field.name, candidates.getFirst().name);
                 field.name = candidates.getFirst().name;
             }
@@ -111,7 +119,8 @@ public class AnonymousTargetTransformer implements ClassTransformer {
             return false;
         }
 
-        renames.forEach((from, to) -> context.environment().auditTrail().recordAudit(this, classNode, "Rename anonymous class field %s to %s", from, to));
+        renames.forEach((from, to) -> context.environment().auditTrail().recordAudit(this, classNode,
+                "Rename anonymous class field %s to %s", from, to));
         for (MethodNode method : classNode.methods) {
             for (AbstractInsnNode insn : method.instructions) {
                 if (insn instanceof FieldInsnNode fieldInsn && fieldInsn.owner.equals(classNode.name)) {

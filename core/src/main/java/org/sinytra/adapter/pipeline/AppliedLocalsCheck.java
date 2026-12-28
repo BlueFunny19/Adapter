@@ -4,6 +4,7 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.model.TargetPair;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.pipeline.injector.MixinFlag;
@@ -36,8 +37,10 @@ public final class AppliedLocalsCheck {
                 continue;
             }
             if (cleanSession == null) {
-                cleanSession = MixinBridge.session(context.classNode().name, handler, cleanTarget.classNode(), cleanTarget.methodNode(), context.environment());
-                dirtySession = MixinBridge.session(context.classNode().name, handler, dirtyTarget.classNode(), dirtyTarget.methodNode(), context.environment());
+                cleanSession = MixinBridge.session(context.classNode().name, handler, cleanTarget.classNode(),
+                        cleanTarget.methodNode(), context.environment());
+                dirtySession = MixinBridge.session(context.classNode().name, handler, dirtyTarget.classNode(),
+                        dirtyTarget.methodNode(), context.environment());
             }
             int cleanSlot = cleanSession.findLocal(local, params[i], cleanInsn);
             int slot = dirtySession.findLocal(local, params[i], dirtyInsn);
@@ -45,14 +48,17 @@ public final class AppliedLocalsCheck {
         }
     }
 
-    private static void report(Object actor, MixinContext context, String selector, TargetPair cleanTarget, int cleanSlot, AbstractInsnNode cleanInsn,
-                               TargetPair dirtyTarget, int slot) {
+    private static void report(Object actor, MixinContext context, String selector, TargetPair cleanTarget,
+            int cleanSlot, AbstractInsnNode cleanInsn,
+            TargetPair dirtyTarget, int slot) {
         if (cleanSlot == -1 || slot == -1) {
             return;
         }
         int expected = LocalLocator.resolve(context, cleanTarget, dirtyTarget, cleanSlot, cleanInsn, dirtyTarget);
         if (expected != -1 && expected != slot) {
-            context.recordAudit(actor, "Warning: %s selects local %s, but local %s may now hold what clean local %s held", selector, slot, expected, cleanSlot);
+            context.recordAudit(actor,
+                    "Warning: %s selects local %s, but local %s may now hold what clean local %s held", selector, slot,
+                    expected, cleanSlot);
         }
     }
 

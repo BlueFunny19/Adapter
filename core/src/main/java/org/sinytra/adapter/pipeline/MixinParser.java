@@ -1,10 +1,14 @@
 package org.sinytra.adapter.pipeline;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.analysis.method.MethodAnalyzer;
 import org.sinytra.adapter.api.ClassLookup;
 import org.sinytra.adapter.api.PatchEnvironment;
@@ -20,9 +24,6 @@ import org.sinytra.adapter.model.config.key.MixinKeys;
 import org.sinytra.adapter.model.constant.MixinAnnotations;
 import org.sinytra.adapter.pipeline.injector.MixinType;
 import org.sinytra.adapter.pipeline.injector.MixinTypes;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class MixinParser {
 
@@ -48,15 +49,18 @@ public class MixinParser {
     }
 
     @Nullable
-    public static MixinMethodHandle parseMixin(ClassTarget cls, MethodNode method, RefMapper mapper, PatchEnvironment environment) {
-        if (method.visibleAnnotations == null || cls.getTypes().isEmpty()) return null;
+    public static MixinMethodHandle parseMixin(ClassTarget cls, MethodNode method, RefMapper mapper,
+            PatchEnvironment environment) {
+        if (method.visibleAnnotations == null || cls.getTypes().isEmpty())
+            return null;
 
         for (AnnotationNode annotation : method.visibleAnnotations) {
             AnnotationHandle handle = new AnnotationHandle(annotation);
 
             String internalName = Type.getType(annotation.desc).getInternalName();
             MixinType mixinType = MixinTypes.getMixinType(internalName);
-            if (mixinType == null) continue;
+            if (mixinType == null)
+                continue;
 
             PropertyContainerTemplate template = mixinType.getConfigurationTemplate();
 
@@ -76,7 +80,8 @@ public class MixinParser {
 
     @Nullable
     private static ClassTarget parseTargetClass(ClassNode classNode, RefMapper mapper) {
-        if (classNode.invisibleAnnotations == null) return null;
+        if (classNode.invisibleAnnotations == null)
+            return null;
 
         for (AnnotationNode annotation : classNode.invisibleAnnotations) {
             if (annotation.desc.equals(MixinAnnotations.MIXIN)) {
@@ -95,25 +100,29 @@ public class MixinParser {
             return;
         }
 
-        List<MethodNode> cleanCandidates = findMethodsByName(environment.cleanClassLookup(), targetClass, target.name());
-        List<MethodNode> dirtyCandidates = findMethodsByName(environment.dirtyClassLookup(), targetClass, target.name());
+        List<MethodNode> cleanCandidates = findMethodsByName(environment.cleanClassLookup(), targetClass,
+                target.name());
+        List<MethodNode> dirtyCandidates = findMethodsByName(environment.dirtyClassLookup(), targetClass,
+                target.name());
         if (cleanCandidates.size() == 1 && dirtyCandidates.size() <= 1) {
             MethodNode method = cleanCandidates.getFirst();
-            properties.setProperty(MixinKeys.TARGET_METHOD, new MethodQualifier(target.owner(), method.name, method.desc));
+            properties.setProperty(MixinKeys.TARGET_METHOD,
+                    new MethodQualifier(target.owner(), method.name, method.desc));
         }
     }
 
     private static List<MethodNode> findMethodsByName(ClassLookup lookup, String owner, String name) {
         return lookup.getClass(owner)
-            .map(cls -> cls.methods.stream().filter(m -> m.name.equals(name)).toList())
-            .orElse(List.of());
+                .map(cls -> cls.methods.stream().filter(m -> m.name.equals(name)).toList())
+                .orElse(List.of());
     }
 
     private static RefMapper mapperFor(ClassNode classNode, PatchEnvironment environment) {
         return ref -> environment.refmapHolder().remap(classNode.name, ref);
     }
 
-    public record MixinMethodHandle(MixinType mixinType, MethodNode methodNode, AnnotationHandle methodAnnotation, PropertyContainer properties) {
+    public record MixinMethodHandle(MixinType mixinType, MethodNode methodNode, AnnotationHandle methodAnnotation,
+            PropertyContainer properties) {
     }
 
     public record MixinClassHandle(ClassTarget classTarget, List<MixinMethodHandle> mixins) {

@@ -1,5 +1,10 @@
 package org.sinytra.adapter.pipeline.locate;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -8,6 +13,7 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
 import org.objectweb.asm.tree.analysis.SourceValue;
+
 import org.sinytra.adapter.analysis.flow.DataFlow;
 import org.sinytra.adapter.analysis.method.MethodAnalyzer;
 import org.sinytra.adapter.analysis.method.MethodAnalyzer.IndyHandle;
@@ -15,11 +21,6 @@ import org.sinytra.adapter.model.MethodQualifier;
 import org.sinytra.adapter.model.TargetPair;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.util.OpcodeUtil;
-
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
 public final class PassedLocals {
     private static final int MAX_DEPTH = 3;
@@ -48,7 +49,8 @@ public final class PassedLocals {
         return -1;
     }
 
-    public static Set<Integer> findPassedSlots(DataFlow flow, AbstractInsnNode insn, boolean hasReceiver, String calleeDesc, Set<Integer> tracked) {
+    public static Set<Integer> findPassedSlots(DataFlow flow, AbstractInsnNode insn, boolean hasReceiver,
+            String calleeDesc, Set<Integer> tracked) {
         if (tracked.isEmpty()) {
             return Set.of();
         }
@@ -79,7 +81,7 @@ public final class PassedLocals {
                 TargetPair method = context.dirtyMethods().resolveInherited(MethodQualifier.create(call));
                 if (method != null) {
                     findPassedSlots(flow, call, call.getOpcode() != Opcodes.INVOKESTATIC, call.desc, tracked)
-                        .forEach(slot -> passed.add(new Step(method, slot)));
+                            .forEach(slot -> passed.add(new Step(method, slot)));
                 }
             }
         }
@@ -87,16 +89,15 @@ public final class PassedLocals {
             Handle handle = lambda.handle();
             TargetPair method = new TargetPair(from.classNode(), lambda.method());
             findPassedSlots(flow, lambda.indy(), handle.getTag() != Opcodes.H_INVOKESTATIC, handle.getDesc(), tracked)
-                .forEach(slot -> passed.add(new Step(method, slot)));
+                    .forEach(slot -> passed.add(new Step(method, slot)));
         }
         return passed;
     }
 
     private static boolean isTrackedLoad(SourceValue value, Set<Integer> tracked) {
         return value.insns.size() == 1 && value.insns.iterator().next() instanceof VarInsnNode load
-            && OpcodeUtil.isLoadOpcode(load.getOpcode()) && tracked.contains(load.var);
+                && OpcodeUtil.isLoadOpcode(load.getOpcode()) && tracked.contains(load.var);
     }
-
 
     private PassedLocals() {
     }

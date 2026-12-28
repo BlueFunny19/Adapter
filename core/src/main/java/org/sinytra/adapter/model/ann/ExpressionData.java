@@ -1,10 +1,11 @@
 package org.sinytra.adapter.model.ann;
 
+import java.util.List;
+
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
-import org.sinytra.adapter.model.constant.MixinAnnotations;
 
-import java.util.List;
+import org.sinytra.adapter.model.constant.MixinAnnotations;
 
 public record ExpressionData(String expression, List<TypeDefinition> definitions) {
     public record TypeDefinition(String id, Type type) {
@@ -14,13 +15,13 @@ public record ExpressionData(String expression, List<TypeDefinition> definitions
         AnnotationNode expression = new AnnotationNode(MixinAnnotations.EXPRESSION);
         expression.visit("value", List.of(this.expression));
         List<AnnotationNode> definitions = this.definitions.stream()
-            .map(definition -> {
-                AnnotationNode node = new AnnotationNode(MixinAnnotations.DEFINITION);
-                node.visit("id", definition.id());
-                node.visit("type", List.of(definition.type()));
-                return node;
-            })
-            .toList();
+                .map(definition -> {
+                    AnnotationNode node = new AnnotationNode(MixinAnnotations.DEFINITION);
+                    node.visit("id", definition.id());
+                    node.visit("type", List.of(definition.type()));
+                    return node;
+                })
+                .toList();
         if (definitions.size() == 1) {
             return List.of(definitions.getFirst(), expression);
         }
@@ -31,7 +32,9 @@ public record ExpressionData(String expression, List<TypeDefinition> definitions
 
     public static boolean isExpressionAnnotation(AnnotationNode annotation) {
         return switch (annotation.desc) {
-            case MixinAnnotations.EXPRESSION, MixinAnnotations.EXPRESSIONS, MixinAnnotations.DEFINITION, MixinAnnotations.DEFINITIONS -> true;
+            case MixinAnnotations.EXPRESSION, MixinAnnotations.EXPRESSIONS, MixinAnnotations.DEFINITION,
+                    MixinAnnotations.DEFINITIONS ->
+                true;
             default -> false;
         };
     }

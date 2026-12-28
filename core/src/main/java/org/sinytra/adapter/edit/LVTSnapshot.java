@@ -1,5 +1,11 @@
 package org.sinytra.adapter.edit;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
 import it.unimi.dsi.fastutil.ints.Int2IntArrayMap;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.IntArraySet;
@@ -7,14 +13,9 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import org.jetbrains.annotations.NotNull;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.util.AdapterUtil;
 import org.sinytra.adapter.util.SingleValueHandle;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
 
 public class LVTSnapshot {
     private final List<LocalVar> locals;
@@ -80,7 +81,8 @@ public class LVTSnapshot {
     public static LVTSnapshot take(MethodNode node) {
         final List<LocalVar> locals = new ArrayList<>();
         final IntSet vars = new IntArraySet();
-        node.localVariables.forEach(local -> locals.add(new LocalVar(local.name, Type.getType(local.desc), local.index)));
+        node.localVariables
+                .forEach(local -> locals.add(new LocalVar(local.name, Type.getType(local.desc), local.index)));
         node.instructions.forEach(insn -> {
             SingleValueHandle<Integer> handle = AdapterUtil.handleLocalVarInsnValue(insn);
             if (handle != null) {

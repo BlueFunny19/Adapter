@@ -2,6 +2,7 @@ package org.sinytra.adapter.model.ann;
 
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.tree.AnnotationNode;
+
 import org.sinytra.adapter.model.config.MutablePropertyContainer;
 import org.sinytra.adapter.model.config.PropertyContainer;
 import org.sinytra.adapter.model.config.PropertyContainerTemplate;
@@ -10,8 +11,8 @@ import org.sinytra.adapter.model.constant.MixinAnnotations;
 
 public class SliceData extends AnnotationData {
     private static final PropertyContainerTemplate TEMPLATE = PropertyContainerTemplate.builder()
-        .keys(Keys.FROM, Keys.TO)
-        .build();
+            .keys(Keys.FROM, Keys.TO)
+            .build();
 
     private SliceData(PropertyContainer properties) {
         super(MixinAnnotations.SLICE, properties);
@@ -48,9 +49,10 @@ public class SliceData extends AnnotationData {
 
         private static PropertyKey<AtData> boundary(String name) {
             return PropertyKey.<AtData>builder(name)
-                .parser((value, mapper) -> AtData.parse(new AnnotationHandle((AnnotationNode) value), mapper).orElse(null))
-                .serializer(AtData::toAnnotationNode)
-                .build();
+                    .parser((value, mapper) -> AtData.parse(new AnnotationHandle((AnnotationNode) value), mapper)
+                            .orElse(null))
+                    .serializer(AtData::toAnnotationNode)
+                    .build();
         }
     }
 }

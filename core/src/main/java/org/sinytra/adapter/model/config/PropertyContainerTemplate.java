@@ -1,20 +1,21 @@
 package org.sinytra.adapter.model.config;
 
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
+
 public class PropertyContainerTemplate {
     private final Set<PropertyKey<?>> keys;
     private final Set<PropertyKey<?>> pluralKeys;
     private final List<Validator> constraints;
 
-    private PropertyContainerTemplate(Set<PropertyKey<?>> keys, Set<PropertyKey<?>> pluralKeys, List<Validator> constraints) {
+    private PropertyContainerTemplate(Set<PropertyKey<?>> keys, Set<PropertyKey<?>> pluralKeys,
+            List<Validator> constraints) {
         this.keys = ImmutableSet.copyOf(keys);
         this.pluralKeys = ImmutableSet.copyOf(pluralKeys);
         this.constraints = ImmutableList.copyOf(constraints);
@@ -80,8 +81,8 @@ public class PropertyContainerTemplate {
         public Builder requireOne(PropertyKey<?>... keys) {
             keys(keys);
             return addConstraint(c -> Stream.of(keys)
-                .filter(c::hasProperty)
-                .count() == 1);
+                    .filter(c::hasProperty)
+                    .count() == 1);
         }
 
         public Builder addConstraint(Validator validator) {

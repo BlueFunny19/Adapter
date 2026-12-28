@@ -1,19 +1,24 @@
 package org.sinytra.adapter.api;
 
+import java.util.Collection;
+
 import org.jetbrains.annotations.Nullable;
+
 import org.sinytra.adapter.analysis.method.InheritanceHandler;
 import org.sinytra.adapter.pipeline.ctx.PatchEnvironmentImpl;
 
-import java.util.Collection;
-
 public interface PatchEnvironment {
-    static PatchEnvironment create(RefmapHolder refmapHolder, ClassLookup cleanClassLookup, @Nullable BytecodeFixerUpper bytecodeFixerUpper,
-                                   int fabricLVTCompatibility, AuditTrail auditTrail, @Nullable Collection<String> pkgNamespaces) {
-        return new PatchEnvironmentImpl(refmapHolder, cleanClassLookup, bytecodeFixerUpper, fabricLVTCompatibility, auditTrail, pkgNamespaces);
+    static PatchEnvironment create(RefmapHolder refmapHolder, ClassLookup cleanClassLookup,
+            @Nullable BytecodeFixerUpper bytecodeFixerUpper,
+            int fabricLVTCompatibility, AuditTrail auditTrail, @Nullable Collection<String> pkgNamespaces) {
+        return new PatchEnvironmentImpl(refmapHolder, cleanClassLookup, bytecodeFixerUpper, fabricLVTCompatibility,
+                auditTrail, pkgNamespaces);
     }
 
-    static PatchEnvironment create(RefmapHolder refmapHolder, ClassLookup cleanClassLookup, ClassLookup dirtyClassLookup, @Nullable BytecodeFixerUpper bytecodeFixerUpper, int fabricLVTCompatibility) {
-        return new PatchEnvironmentImpl(refmapHolder, cleanClassLookup, dirtyClassLookup, bytecodeFixerUpper, fabricLVTCompatibility);
+    static PatchEnvironment create(RefmapHolder refmapHolder, ClassLookup cleanClassLookup,
+            ClassLookup dirtyClassLookup, @Nullable BytecodeFixerUpper bytecodeFixerUpper, int fabricLVTCompatibility) {
+        return new PatchEnvironmentImpl(refmapHolder, cleanClassLookup, dirtyClassLookup, bytecodeFixerUpper,
+                fabricLVTCompatibility);
     }
 
     MixinClassGenerator classGenerator();

@@ -1,5 +1,8 @@
 package org.sinytra.adapter.analysis.method;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
 import org.objectweb.asm.Handle;
@@ -9,12 +12,10 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.model.MethodQualifier;
 import org.sinytra.adapter.model.constant.TypeConstants;
 import org.sinytra.adapter.util.AdapterUtil;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class MethodAnalyzer {
     public static final String LAMBDA_PREFIX = "lambda$";

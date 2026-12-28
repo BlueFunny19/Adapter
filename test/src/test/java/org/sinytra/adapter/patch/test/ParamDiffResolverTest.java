@@ -1,29 +1,32 @@
 package org.sinytra.adapter.patch.test;
 
-import org.junit.jupiter.api.Test;
-import org.objectweb.asm.Type;
-import org.sinytra.adapter.analysis.params.ParamsEditDistance;
-import org.sinytra.adapter.analysis.params.LayeredParamsDiffSnapshot;
-import org.sinytra.adapter.analysis.params.ParamDiffResolver;
-import org.sinytra.adapter.analysis.params.ParamDiffResolver.ParamEvalResult;
-import org.sinytra.adapter.analysis.params.ParamDiffResolver.ParamState;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.List;
 import java.util.stream.Stream;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import org.junit.jupiter.api.Test;
+import org.objectweb.asm.Type;
+
+import org.sinytra.adapter.analysis.params.LayeredParamsDiffSnapshot;
+import org.sinytra.adapter.analysis.params.ParamDiffResolver;
+import org.sinytra.adapter.analysis.params.ParamDiffResolver.ParamEvalResult;
+import org.sinytra.adapter.analysis.params.ParamDiffResolver.ParamState;
+import org.sinytra.adapter.analysis.params.ParamsEditDistance;
 
 public class ParamDiffResolverTest {
 
     @Test
     void testInjectParameter() {
         // Include duplicate InputStream.class to ensure it is reference-sensitive
-        List<Type> clean = create(InputStream.class, String.class, Integer.class, InputStream.class, OutputStream.class);
-        List<Type> dirty = create(InputStream.class, String.class, Integer.class, Double.class, InputStream.class, OutputStream.class);
+        List<Type> clean = create(InputStream.class, String.class, Integer.class, InputStream.class,
+                OutputStream.class);
+        List<Type> dirty = create(InputStream.class, String.class, Integer.class, Double.class, InputStream.class,
+                OutputStream.class);
 
         testParams(clean, dirty, 3, 4);
     }
@@ -76,13 +79,13 @@ public class ParamDiffResolverTest {
         } else {
             assertNotNull(updated);
             assertEquals(newPos, updated.dirtyIndex());
-            assertEquals(newType, updated.type());   
+            assertEquals(newType, updated.type());
         }
     }
 
     private static List<Type> create(Class<?>... cls) {
         return Stream.of(cls)
-            .map(Type::getType)
-            .toList();
+                .map(Type::getType)
+                .toList();
     }
 }

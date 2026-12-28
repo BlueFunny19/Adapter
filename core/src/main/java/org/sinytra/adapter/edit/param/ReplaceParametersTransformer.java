@@ -1,5 +1,9 @@
 package org.sinytra.adapter.edit.param;
 
+import static org.sinytra.adapter.util.AdapterUtil.MIXINPATCH;
+
+import java.util.List;
+
 import com.mojang.logging.LogUtils;
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
@@ -9,6 +13,8 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
+import org.slf4j.Logger;
+
 import org.sinytra.adapter.analysis.flow.DataFlow;
 import org.sinytra.adapter.analysis.locals.LocalVariableLookup;
 import org.sinytra.adapter.analysis.method.WrapOpOriginalCall;
@@ -16,11 +22,6 @@ import org.sinytra.adapter.api.PatchResult;
 import org.sinytra.adapter.api.TypeAdapter;
 import org.sinytra.adapter.model.constant.MixinAnnotations;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
-import org.slf4j.Logger;
-
-import java.util.List;
-
-import static org.sinytra.adapter.util.AdapterUtil.MIXINPATCH;
 
 // TODO Just add @Coerce if the types are inherited
 public record ReplaceParametersTransformer(int index, Type type, boolean upgradeUsage) implements ParameterTransformer {
@@ -36,7 +37,8 @@ public record ReplaceParametersTransformer(int index, Type type, boolean upgrade
     }
 
     @Override
-    public PatchResult apply(ClassNode classNode, MethodNode methodNode, MixinContext context, List<Type> parameters, int offset) {
+    public PatchResult apply(ClassNode classNode, MethodNode methodNode, MixinContext context, List<Type> parameters,
+            int offset) {
         final int paramIndex = this.index + offset;
 
         if (paramIndex >= parameters.size()) {
@@ -45,13 +47,17 @@ public record ReplaceParametersTransformer(int index, Type type, boolean upgrade
 
         boolean nonStatic = !context.isStatic();
         LocalVariableLookup lvtLookup = LocalVariableLookup.of(methodNode);
-        LocalVariableNode localVar = lvtLookup == null ? null : findParameterLocal(lvtLookup, ParamTransformationUtil.getLVTIndex(parameters, nonStatic, paramIndex));
+        LocalVariableNode localVar = lvtLookup == null
+                ? null
+                : findParameterLocal(lvtLookup, ParamTransformationUtil.getLVTIndex(parameters, nonStatic, paramIndex));
         if (localVar == null) {
-            LOGGER.info(MIXINPATCH, "Cannot replace parameter {}, missing local variable info in {}.{}", paramIndex, classNode.name, methodNode.name);
+            LOGGER.info(MIXINPATCH, "Cannot replace parameter {}, missing local variable info in {}.{}", paramIndex,
+                    classNode.name, methodNode.name);
             return PatchResult.PASS;
         }
 
-        LOGGER.info(MIXINPATCH, "Replacing parameter {} with type {} in {}.{}", paramIndex, this.type, classNode.name, methodNode.name);
+        LOGGER.info(MIXINPATCH, "Replacing parameter {} with type {} in {}.{}", paramIndex, this.type, classNode.name,
+                methodNode.name);
         parameters.set(paramIndex, this.type);
 
         Type originalType = Type.getType(localVar.desc);
@@ -72,8 +78,11 @@ public record ReplaceParametersTransformer(int index, Type type, boolean upgrade
                     if (nextOp != Opcodes.IFNULL && nextOp != Opcodes.IFNONNULL) {
                         TypeAdapter typeFix = context.getTypeAdapter(type, originalType);
                         // If this is a wrap operation, make an educated guess and try adapting the instance type
-                        if (typeFix == null && context.methodAnnotation().matchesDesc(MixinAnnotations.WRAP_OPERATION)) {
-                            LocalVariableNode firstParam = parameters.isEmpty() ? null : findParameterLocal(lvtLookup, nonStatic ? 1 : 0);
+                        if (typeFix == null
+                                && context.methodAnnotation().matchesDesc(MixinAnnotations.WRAP_OPERATION)) {
+                            LocalVariableNode firstParam = parameters.isEmpty()
+                                    ? null
+                                    : findParameterLocal(lvtLookup, nonStatic ? 1 : 0);
                             if (firstParam != null) {
                                 typeFix = context.getTypeAdapter(parameters.getFirst(), originalType);
                                 if (typeFix != null) {
@@ -88,11 +97,12 @@ public record ReplaceParametersTransformer(int index, Type type, boolean upgrade
                 }
             }
 
-            // Calls made on the variable must target the new type unless its value was adapted back to the original above
+            // Calls made on the variable must target the new type unless its value was adapted back to the original
+            // above
             DataFlow.of(methodNode).forEachReceiver((call, receiver) -> {
                 if (call.owner.equals(originalType.getInternalName())
-                    && receiver.stream().anyMatch(p -> p instanceof VarInsnNode varInsn && varInsn.var == localVar.index)
-                ) {
+                        && receiver.stream()
+                                .anyMatch(p -> p instanceof VarInsnNode varInsn && varInsn.var == localVar.index)) {
                     call.owner = this.type.getInternalName();
                 }
             });

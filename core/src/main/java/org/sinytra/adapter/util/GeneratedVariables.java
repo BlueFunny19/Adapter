@@ -1,8 +1,5 @@
 package org.sinytra.adapter.util;
 
-import com.mojang.datafixers.util.Pair;
-import org.objectweb.asm.Type;
-
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -10,13 +7,17 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import com.mojang.datafixers.util.Pair;
+import org.objectweb.asm.Type;
+
 public class GeneratedVariables {
     // Obfuscated variable names consist of '$$' followed by a number
     private static final String OBF_VAR_PATTERN = "^\\$\\$\\d+$";
     private static final Map<Type, GeneratedVarName> GENERATED_VAR_NAMES = new HashMap<>();
 
     static {
-        // Source: https://github.com/MinecraftForge/ForgeFlower/blob/7534b3cac6bb8b93a03e3b39533e0bab38de9a61/FernFlower-Patches/0011-JAD-Style-variable-naming.patch#L574-L589
+        // Source:
+        // https://github.com/MinecraftForge/ForgeFlower/blob/7534b3cac6bb8b93a03e3b39533e0bab38de9a61/FernFlower-Patches/0011-JAD-Style-variable-naming.patch#L574-L589
         Stream.of(
                 new GeneratedVarName(Set.of(Type.INT_TYPE, Type.LONG_TYPE), Set.of("i", "j", "k", "l")),
                 new GeneratedVarName(Type.BYTE_TYPE, "b"),
@@ -33,15 +34,15 @@ public class GeneratedVariables {
                 new GeneratedVarName(Type.getObjectType("java/lang/Short"), "oshort"),
                 new GeneratedVarName(Type.getObjectType("java/lang/Boolean"), "obool"),
                 new GeneratedVarName(Type.getObjectType("java/lang/Package"), "opackage"),
-                new GeneratedVarName(Type.getObjectType("java/lang/Enum"), "oenum")
-            )
-            .flatMap(generatedVarName -> generatedVarName.getTypes().stream()
-                .map(type -> Pair.of(type, generatedVarName)))
-            .forEach(pair -> {
-                if (GENERATED_VAR_NAMES.put(pair.getFirst(), pair.getSecond()) != null) {
-                    throw new IllegalArgumentException("Duplicate generator for type " + pair.getFirst().getDescriptor());
-                }
-            });
+                new GeneratedVarName(Type.getObjectType("java/lang/Enum"), "oenum"))
+                .flatMap(generatedVarName -> generatedVarName.getTypes().stream()
+                        .map(type -> Pair.of(type, generatedVarName)))
+                .forEach(pair -> {
+                    if (GENERATED_VAR_NAMES.put(pair.getFirst(), pair.getSecond()) != null) {
+                        throw new IllegalArgumentException(
+                                "Duplicate generator for type " + pair.getFirst().getDescriptor());
+                    }
+                });
     }
 
     public static boolean isPositionalName(String name, Type type) {

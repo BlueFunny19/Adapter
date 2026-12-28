@@ -1,6 +1,7 @@
 package org.sinytra.adapter.model.config;
 
 import org.jetbrains.annotations.Nullable;
+
 import org.sinytra.adapter.model.param.Copiable;
 
 /**

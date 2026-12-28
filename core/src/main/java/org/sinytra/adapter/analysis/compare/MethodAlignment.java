@@ -1,5 +1,14 @@
 package org.sinytra.adapter.analysis.compare;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.IntFunction;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -18,31 +27,22 @@ import org.objectweb.asm.tree.MultiANewArrayInsnNode;
 import org.objectweb.asm.tree.TableSwitchInsnNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.analysis.SourceValue;
+
 import org.sinytra.adapter.analysis.flow.DataFlow;
 import org.sinytra.adapter.util.OpcodeUtil;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.IntFunction;
 
 public final class MethodAlignment {
     private static final int MAX_LCS_CELLS = 250000;
 
     public enum Confidence {
-        EXACT,
-        FINGERPRINT,
-        POSITIONAL
+        EXACT, FINGERPRINT, POSITIONAL
     }
 
     public record Match(AbstractInsnNode dirty, Confidence confidence) {
     }
 
-    public record Hunk(List<AbstractInsnNode> dirtyInsns, @Nullable AbstractInsnNode cleanBefore, @Nullable AbstractInsnNode cleanAfter) {
+    public record Hunk(List<AbstractInsnNode> dirtyInsns, @Nullable AbstractInsnNode cleanBefore,
+            @Nullable AbstractInsnNode cleanAfter) {
     }
 
     private record Fingerprint(String insn, List<String> producers) {
@@ -146,7 +146,9 @@ public final class MethodAlignment {
     @Nullable
     public AbstractInsnNode resolve(AbstractInsnNode cleanInsn) {
         List<Match> matches = find(cleanInsn);
-        return matches.size() == 1 && matches.getFirst().confidence() != Confidence.POSITIONAL ? matches.getFirst().dirty() : null;
+        return matches.size() == 1 && matches.getFirst().confidence() != Confidence.POSITIONAL
+                ? matches.getFirst().dirty()
+                : null;
     }
 
     public List<Hunk> findHunks() {
@@ -157,7 +159,8 @@ public final class MethodAlignment {
             if (unmatched && start == -1) {
                 start = i;
             } else if (!unmatched && start != -1) {
-                hunks.add(new Hunk(List.copyOf(this.dirty.subList(start, i)), cleanPartner(start - 1), cleanPartner(i)));
+                hunks.add(
+                        new Hunk(List.copyOf(this.dirty.subList(start, i)), cleanPartner(start - 1), cleanPartner(i)));
                 start = -1;
             }
         }
@@ -180,7 +183,8 @@ public final class MethodAlignment {
     }
 
     private void alignInOrder() {
-        diff(0, this.clean.size(), 0, this.dirty.size(), i -> this.cleanPrints[i], i -> this.dirtyPrints[i], Confidence.EXACT);
+        diff(0, this.clean.size(), 0, this.dirty.size(), i -> this.cleanPrints[i], i -> this.dirtyPrints[i],
+                Confidence.EXACT);
 
         List<Integer> matched = new ArrayList<>(this.pairings.keySet());
         Collections.sort(matched);
@@ -188,11 +192,13 @@ public final class MethodAlignment {
         int prevDirty = -1;
         for (int cleanIndex : matched) {
             int dirtyIndex = this.pairings.get(cleanIndex).dirty();
-            diff(prevClean + 1, cleanIndex, prevDirty + 1, dirtyIndex, i -> this.cleanPrints[i].insn(), i -> this.dirtyPrints[i].insn(), Confidence.FINGERPRINT);
+            diff(prevClean + 1, cleanIndex, prevDirty + 1, dirtyIndex, i -> this.cleanPrints[i].insn(),
+                    i -> this.dirtyPrints[i].insn(), Confidence.FINGERPRINT);
             prevClean = cleanIndex;
             prevDirty = dirtyIndex;
         }
-        diff(prevClean + 1, this.clean.size(), prevDirty + 1, this.dirty.size(), i -> this.cleanPrints[i].insn(), i -> this.dirtyPrints[i].insn(), Confidence.FINGERPRINT);
+        diff(prevClean + 1, this.clean.size(), prevDirty + 1, this.dirty.size(), i -> this.cleanPrints[i].insn(),
+                i -> this.dirtyPrints[i].insn(), Confidence.FINGERPRINT);
     }
 
     private void alignMoved() {
@@ -216,11 +222,14 @@ public final class MethodAlignment {
         });
     }
 
-    private void diff(int cleanFrom, int cleanTo, int dirtyFrom, int dirtyTo, IntFunction<Object> cleanKey, IntFunction<Object> dirtyKey, Confidence confidence) {
-        while (cleanFrom < cleanTo && dirtyFrom < dirtyTo && cleanKey.apply(cleanFrom).equals(dirtyKey.apply(dirtyFrom))) {
+    private void diff(int cleanFrom, int cleanTo, int dirtyFrom, int dirtyTo, IntFunction<Object> cleanKey,
+            IntFunction<Object> dirtyKey, Confidence confidence) {
+        while (cleanFrom < cleanTo && dirtyFrom < dirtyTo
+                && cleanKey.apply(cleanFrom).equals(dirtyKey.apply(dirtyFrom))) {
             pair(cleanFrom++, dirtyFrom++, confidence, true);
         }
-        while (cleanFrom < cleanTo && dirtyFrom < dirtyTo && cleanKey.apply(cleanTo - 1).equals(dirtyKey.apply(dirtyTo - 1))) {
+        while (cleanFrom < cleanTo && dirtyFrom < dirtyTo
+                && cleanKey.apply(cleanTo - 1).equals(dirtyKey.apply(dirtyTo - 1))) {
             pair(--cleanTo, --dirtyTo, confidence, true);
         }
         if (cleanFrom >= cleanTo || dirtyFrom >= dirtyTo) {
@@ -264,7 +273,8 @@ public final class MethodAlignment {
         diff(prevClean + 1, cleanTo, prevDirty + 1, dirtyTo, cleanKey, dirtyKey, confidence);
     }
 
-    private void lcs(int cleanFrom, int cleanTo, int dirtyFrom, int dirtyTo, IntFunction<Object> cleanKey, IntFunction<Object> dirtyKey, Confidence confidence) {
+    private void lcs(int cleanFrom, int cleanTo, int dirtyFrom, int dirtyTo, IntFunction<Object> cleanKey,
+            IntFunction<Object> dirtyKey, Confidence confidence) {
         int n = cleanTo - cleanFrom;
         int m = dirtyTo - dirtyFrom;
         if ((long) n * m > MAX_LCS_CELLS) {
@@ -274,8 +284,8 @@ public final class MethodAlignment {
         for (int i = n - 1; i >= 0; i--) {
             for (int j = m - 1; j >= 0; j--) {
                 table[i][j] = cleanKey.apply(cleanFrom + i).equals(dirtyKey.apply(dirtyFrom + j))
-                    ? table[i + 1][j + 1] + 1
-                    : Math.max(table[i + 1][j], table[i][j + 1]);
+                        ? table[i + 1][j + 1] + 1
+                        : Math.max(table[i + 1][j], table[i][j + 1]);
             }
         }
         int i = 0;
@@ -301,12 +311,15 @@ public final class MethodAlignment {
             int hi = length;
             while (lo < hi) {
                 int mid = (lo + hi) >>> 1;
-                if (pairs.get(tails[mid])[1] < value) lo = mid + 1;
-                else hi = mid;
+                if (pairs.get(tails[mid])[1] < value)
+                    lo = mid + 1;
+                else
+                    hi = mid;
             }
             previous[i] = lo > 0 ? tails[lo - 1] : -1;
             tails[lo] = i;
-            if (lo == length) length++;
+            if (lo == length)
+                length++;
         }
         List<int[]> result = new ArrayList<>();
         for (int i = length > 0 ? tails[length - 1] : -1; i != -1; i = previous[i]) {
@@ -319,8 +332,10 @@ public final class MethodAlignment {
         if (this.pairings.containsKey(cleanIndex) || this.reverse.containsKey(dirtyIndex)) {
             return;
         }
-        Confidence actual = confidence == Confidence.FINGERPRINT && inOrder && this.cleanPrints[cleanIndex].equals(this.dirtyPrints[dirtyIndex])
-            ? Confidence.EXACT : confidence;
+        Confidence actual = confidence == Confidence.FINGERPRINT && inOrder
+                && this.cleanPrints[cleanIndex].equals(this.dirtyPrints[dirtyIndex])
+                        ? Confidence.EXACT
+                        : confidence;
         this.pairings.put(cleanIndex, new Pairing(dirtyIndex, actual, inOrder));
         this.reverse.put(dirtyIndex, cleanIndex);
     }
@@ -374,9 +389,10 @@ public final class MethodAlignment {
             case MultiANewArrayInsnNode n -> op + " " + n.desc + " " + n.dims;
             case TableSwitchInsnNode n -> op + " " + n.min + ".." + n.max;
             case LookupSwitchInsnNode n -> op + " " + n.keys;
-            case InvokeDynamicInsnNode n -> op + " " + n.name + n.desc + " " + n.bsm.getName() + " " + Arrays.stream(n.bsmArgs)
-                .map(arg -> arg instanceof Handle handle ? handle.getDesc() : String.valueOf(arg))
-                .toList();
+            case InvokeDynamicInsnNode n -> op + " " + n.name + n.desc + " " + n.bsm.getName() + " "
+                    + Arrays.stream(n.bsmArgs)
+                            .map(arg -> arg instanceof Handle handle ? handle.getDesc() : String.valueOf(arg))
+                            .toList();
             default -> String.valueOf(op);
         };
     }

@@ -1,13 +1,16 @@
 package org.sinytra.adapter.pipeline.processor.signature;
 
+import java.util.List;
+
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+
 import org.sinytra.adapter.analysis.flow.DataFlow;
 import org.sinytra.adapter.analysis.locals.LocalVariableLookup;
-import org.sinytra.adapter.analysis.params.ParamsEditDistance;
 import org.sinytra.adapter.analysis.params.LayeredParamsDiffSnapshot;
+import org.sinytra.adapter.analysis.params.ParamsEditDistance;
 import org.sinytra.adapter.edit.param.InjectParameterTransform;
 import org.sinytra.adapter.model.MethodQualifier;
 import org.sinytra.adapter.model.config.Configuration;
@@ -18,29 +21,31 @@ import org.sinytra.adapter.pipeline.TxResult;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.util.AdapterUtil;
 
-import java.util.List;
-
 public class RedirectedCallStep implements SignatureStep {
     @Override
     public TxResult apply(MixinContext context, Configuration dirty, Recipe recipe) {
         MethodQualifier cleanTargetQual = recipe.clean().getAtData().getTargetQualifier().orElse(null);
         MethodQualifier dirtyTargetQual = dirty.getAtData().getTargetQualifier().orElse(null);
-        if (cleanTargetQual == null || dirtyTargetQual == null) return TxResult.PASS;
+        if (cleanTargetQual == null || dirtyTargetQual == null)
+            return TxResult.PASS;
 
         MethodParameters dirtyMethodParams = dirty.getParameters();
-        if (dirtyMethodParams == null || !dirtyMethodParams.has(ParamGroup.METHOD_PARAMS)) return TxResult.PASS;
+        if (dirtyMethodParams == null || !dirtyMethodParams.has(ParamGroup.METHOD_PARAMS))
+            return TxResult.PASS;
 
         List<Type> cleanParams = recipe.clean().getParameters().getTypes(ParamGroup.METHOD_PARAMS);
         List<Type> dirtyParams = dirtyMethodParams.getTypes(ParamGroup.METHOD_PARAMS);
         LayeredParamsDiffSnapshot diff = ParamsEditDistance.diffTypes(cleanParams, dirtyParams, context.typeRelation());
 
-        List<List<AbstractInsnNode>> callInsns = DataFlow.of(context.methodNode(), DataFlow.Producers.COMPUTER).findCallsWithProducers(cleanTargetQual);
+        List<List<AbstractInsnNode>> callInsns = DataFlow.of(context.methodNode(), DataFlow.Producers.COMPUTER)
+                .findCallsWithProducers(cleanTargetQual);
         if (callInsns.isEmpty()) {
             return TxResult.SUCCESS;
         }
 
         LocalVariableLookup lookup = LocalVariableLookup.of(context.methodNode());
-        if (lookup == null || diff.insertions().stream().anyMatch(i -> lookup.getByParameterOrdinalOrNull(i.index()) == null)) {
+        if (lookup == null
+                || diff.insertions().stream().anyMatch(i -> lookup.getByParameterOrdinalOrNull(i.index()) == null)) {
             return TxResult.PASS;
         }
 

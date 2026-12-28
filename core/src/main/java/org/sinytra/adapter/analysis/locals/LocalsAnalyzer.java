@@ -1,5 +1,20 @@
 package org.sinytra.adapter.analysis.locals;
 
+import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CAPTURED_PARAMS;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
 import com.mojang.logging.LogUtils;
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
@@ -8,6 +23,8 @@ import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
+import org.slf4j.Logger;
+
 import org.sinytra.adapter.analysis.InsnTraversal;
 import org.sinytra.adapter.analysis.compare.InstructionMatcher;
 import org.sinytra.adapter.analysis.method.MethodAnalyzer;
@@ -25,22 +42,6 @@ import org.sinytra.adapter.util.AdapterUtil;
 import org.sinytra.adapter.util.MixinBridge;
 import org.sinytra.adapter.util.MixinBridge.LocalCandidate;
 import org.sinytra.adapter.util.OpcodeUtil;
-import org.slf4j.Logger;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.function.Consumer;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
-
-import static org.sinytra.adapter.model.param.MethodParameters.ParamGroup.CAPTURED_PARAMS;
 
 public final class LocalsAnalyzer {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -51,15 +52,15 @@ public final class LocalsAnalyzer {
         this.context = context;
     }
 
-    public record CapturedLocals(TargetPair target, boolean isStatic, int paramLocalStart, int paramLocalEnd, int lvtOffset,
-                                 List<Type> expected, LocalVariableLookup lvt) {
+    public record CapturedLocals(TargetPair target, boolean isStatic, int paramLocalStart, int paramLocalEnd,
+            int lvtOffset,
+            List<Type> expected, LocalVariableLookup lvt) {
     }
 
     private record CapturedParameters(
-        /// The index of the first captured parameter
-        int start,
-        List<Type> types
-    ) {
+            /// The index of the first captured parameter
+            int start,
+            List<Type> types) {
     }
 
     @Nullable
@@ -68,9 +69,9 @@ public final class LocalsAnalyzer {
         for (int i = 0; i < params.size() - 1; i++) {
             if (MethodParameters.ParamGroup.CI_CIR.predicate().test(params.get(i))) {
                 List<Type> types = params.subList(i + 1, params.size()).stream()
-                    .takeWhile(p -> !p.isLocalOrShare())
-                    .map(Parameter::type)
-                    .toList();
+                        .takeWhile(p -> !p.isLocalOrShare())
+                        .map(Parameter::type)
+                        .toList();
                 return new CapturedParameters(i + 1, types);
             }
         }
@@ -90,7 +91,8 @@ public final class LocalsAnalyzer {
         MethodNode methodNode = this.context.methodNode();
         CapturedParameters captured = findCapturedParameters(methodNode);
         if (captured == null) {
-            LOGGER.debug("Missing CI or CIR argument in injector of type {}", this.context.methodAnnotation().getDesc());
+            LOGGER.debug("Missing CI or CIR argument in injector of type {}",
+                    this.context.methodAnnotation().getDesc());
             return null;
         }
         if (captured.types().isEmpty()) {
@@ -103,7 +105,8 @@ public final class LocalsAnalyzer {
         }
         boolean isStatic = MethodAnalyzer.isStatic(methodNode);
         int end = captured.start() + captured.types().size() - 1;
-        return new CapturedLocals(dirtyTarget, isStatic, captured.start(), end, isStatic ? 0 : 1, captured.types(), lvt);
+        return new CapturedLocals(dirtyTarget, isStatic, captured.start(), end, isStatic ? 0 : 1, captured.types(),
+                lvt);
     }
 
     public record CapturedLocalsInfo(CapturedLocals capturedLocals, LayeredParamsDiffSnapshot diff) {
@@ -112,15 +115,18 @@ public final class LocalsAnalyzer {
     @Nullable
     public CapturedLocalsInfo resolveCapturedLocalsInfo(TargetPair dirtyTarget) {
         CapturedLocals capturedLocals = resolveCapturedLocals(dirtyTarget);
-        if (capturedLocals == null) return null;
+        if (capturedLocals == null)
+            return null;
 
         // Get available local variables at the injection point in the target method
         List<LocalVariable> available = resolveAvailableLocals(capturedLocals.target());
-        if (available == null) return null;
+        if (available == null)
+            return null;
 
         List<Type> availableTypes = available.stream().map(LocalVariable::type).toList();
         // Compare expected and available params
-        LayeredParamsDiffSnapshot diff = ParamsEditDistance.diffTypes(capturedLocals.expected(), availableTypes, this.context.typeRelation());
+        LayeredParamsDiffSnapshot diff = ParamsEditDistance.diffTypes(capturedLocals.expected(), availableTypes,
+                this.context.typeRelation());
 
         return new CapturedLocalsInfo(capturedLocals, diff);
     }
@@ -128,7 +134,8 @@ public final class LocalsAnalyzer {
     public static List<VarInsnNode> findStoreInsns(MethodNode methodNode, int index) {
         List<VarInsnNode> stores = new ArrayList<>();
         for (AbstractInsnNode insn : methodNode.instructions) {
-            if (insn instanceof VarInsnNode varInsn && varInsn.var == index && OpcodeUtil.isStoreOpcode(varInsn.getOpcode())) {
+            if (insn instanceof VarInsnNode varInsn && varInsn.var == index
+                    && OpcodeUtil.isStoreOpcode(varInsn.getOpcode())) {
                 stores.add(varInsn);
             }
         }
@@ -140,12 +147,13 @@ public final class LocalsAnalyzer {
         });
     }
 
-    public static Optional<LocalVariableNode> findLocalWithInitializer(MethodNode method, String desc, InsnList initializer) {
+    public static Optional<LocalVariableNode> findLocalWithInitializer(MethodNode method, String desc,
+            InsnList initializer) {
         if (method.localVariables == null) {
             return Optional.empty();
         }
         return AdapterUtil.findOne(method.localVariables, lvn -> desc.equals(lvn.desc)
-            && InstructionMatcher.test(initializer, findInitializerInsns(method, lvn.index)));
+                && InstructionMatcher.test(initializer, findInitializerInsns(method, lvn.index)));
     }
 
     private static InsnList collectInitializerInsns(MethodNode methodNode, int index, Consumer<VarInsnNode> onLoad) {
@@ -166,29 +174,33 @@ public final class LocalsAnalyzer {
     }
 
     public List<LocalCandidate> findSelectableLocals(TargetPair target, AbstractInsnNode insn, Type type) {
-        return MixinBridge.session(this.context.classNode().name, this.context.methodNode(), target.classNode(), target.methodNode(), this.context.environment())
-            .findLocalCandidates(type, insn, false);
+        return MixinBridge
+                .session(this.context.classNode().name, this.context.methodNode(), target.classNode(),
+                        target.methodNode(), this.context.environment())
+                .findLocalCandidates(type, insn, false);
     }
 
     public int resolveSelectedLocal(TargetPair target, AbstractInsnNode insn, Type type) {
-        return MixinBridge.session(this.context.classNode().name, this.context.methodNode(), target.classNode(), target.methodNode(), this.context.environment())
-            .findLocal(this.context.methodAnnotation().unwrap(), type, insn);
+        return MixinBridge
+                .session(this.context.classNode().name, this.context.methodNode(), target.classNode(),
+                        target.methodNode(), this.context.environment())
+                .findLocal(this.context.methodAnnotation().unwrap(), type, insn);
     }
 
     public int resolveLocalOrdinal(TargetPair target, AbstractInsnNode insn, Type type, int index) {
         return findSelectableLocals(target, insn, type).stream()
-            .filter(c -> c.index() == index)
-            .mapToInt(LocalCandidate::ordinal)
-            .findFirst()
-            .orElse(-1);
+                .filter(c -> c.index() == index)
+                .mapToInt(LocalCandidate::ordinal)
+                .findFirst()
+                .orElse(-1);
     }
 
     public int resolveLocalIndex(TargetPair target, AbstractInsnNode insn, Type type, int ordinal) {
         return findSelectableLocals(target, insn, type).stream()
-            .filter(c -> c.ordinal() == ordinal)
-            .mapToInt(LocalCandidate::index)
-            .findFirst()
-            .orElse(-1);
+                .filter(c -> c.ordinal() == ordinal)
+                .mapToInt(LocalCandidate::index)
+                .findFirst()
+                .orElse(-1);
     }
 
     @Nullable
@@ -203,11 +215,12 @@ public final class LocalsAnalyzer {
             return null;
         }
 
-        LocalVariableNode[] localVariables = MixinBridge.getLocalsAt(target.classNode(), target.methodNode(), targetInsns.getFirst(), this.context.environment().fabricLVTCompatibility());
+        LocalVariableNode[] localVariables = MixinBridge.getLocalsAt(target.classNode(), target.methodNode(),
+                targetInsns.getFirst(), this.context.environment().fabricLVTCompatibility());
         LocalVariable[] locals = Stream.of(localVariables)
-            .filter(Objects::nonNull)
-            .map(lv -> new LocalVariable(lv.index, Type.getType(lv.desc)))
-            .toArray(LocalVariable[]::new);
+                .filter(Objects::nonNull)
+                .map(lv -> new LocalVariable(lv.index, Type.getType(lv.desc)))
+                .toArray(LocalVariable[]::new);
         return AdapterUtil.summariseLocals(locals, targetLocalPos);
     }
 
@@ -218,26 +231,30 @@ public final class LocalsAnalyzer {
         if (!cleanCaptured.isEmpty()) {
             TargetPair cleanPair = this.context.cleanMethods().resolve(clean.getTargetMethod());
             TargetPair dirtyPair = this.context.dirtyMethods().resolve(dirty.getTargetMethod());
-            if (cleanPair == null || dirtyPair == null) return dirtyCaptured;
+            if (cleanPair == null || dirtyPair == null)
+                return dirtyCaptured;
             MethodNode cleanTarget = cleanPair.methodNode();
             MethodNode dirtyTarget = dirtyPair.methodNode();
 
-            LayeredParamsDiffSnapshot diff = ParamsEditDistance.diffParameters(cleanTarget, dirtyTarget, this.context.typeRelation());
+            LayeredParamsDiffSnapshot diff = ParamsEditDistance.diffParameters(cleanTarget, dirtyTarget,
+                    this.context.typeRelation());
 
             List<Type> cleanTargetParams = Parameters.getParameterTypes(cleanTarget.desc);
-            if (cleanCaptured.size() > cleanTargetParams.size()) return dirtyCaptured;
+            if (cleanCaptured.size() > cleanTargetParams.size())
+                return dirtyCaptured;
 
             List<Type> capturedSublist = cleanTargetParams.subList(0, cleanCaptured.size());
-            if (!cleanCaptured.equals(capturedSublist)) return dirtyCaptured;
+            if (!cleanCaptured.equals(capturedSublist))
+                return dirtyCaptured;
 
             ParamDiffResolver.ParamEvalResult evalResult = ParamDiffResolver.resolve(cleanTargetParams, diff);
 
             int maxIndex = capturedSublist.stream()
-                .map(evalResult::getUpdated)
-                .filter(Objects::nonNull)
-                .mapToInt(ParamDiffResolver.ParamState::dirtyIndex)
-                .max()
-                .orElse(-1);
+                    .map(evalResult::getUpdated)
+                    .filter(Objects::nonNull)
+                    .mapToInt(ParamDiffResolver.ParamState::dirtyIndex)
+                    .max()
+                    .orElse(-1);
 
             if (maxIndex != -1) {
                 List<Type> dirtyTargetParams = Parameters.getParameterTypes(dirtyTarget.desc);
@@ -268,11 +285,11 @@ public final class LocalsAnalyzer {
         }
         // Remove unused captured locals
         TransformParameters remover = TransformParameters.builder()
-            .chain(b -> IntStream.range(paramLocalStart, capturedLocals.paramLocalEnd() + 1)
-                .filter(i -> !used.contains(i))
-                .boxed().sorted(Collections.reverseOrder())
-                .forEach(b::remove))
-            .build();
+                .chain(b -> IntStream.range(paramLocalStart, capturedLocals.paramLocalEnd() + 1)
+                        .filter(i -> !used.contains(i))
+                        .boxed().sorted(Collections.reverseOrder())
+                        .forEach(b::remove))
+                .build();
         return new CapturedLocalsTransform(used, remover);
     }
 }

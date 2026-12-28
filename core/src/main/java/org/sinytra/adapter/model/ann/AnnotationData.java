@@ -1,12 +1,13 @@
 package org.sinytra.adapter.model.ann;
 
-import com.google.common.base.MoreObjects;
-import org.objectweb.asm.tree.AnnotationNode;
-import org.sinytra.adapter.model.config.PropertyContainer;
-import org.sinytra.adapter.model.config.PropertyKey;
-
 import java.util.Objects;
 import java.util.Optional;
+
+import com.google.common.base.MoreObjects;
+import org.objectweb.asm.tree.AnnotationNode;
+
+import org.sinytra.adapter.model.config.PropertyContainer;
+import org.sinytra.adapter.model.config.PropertyKey;
 
 public abstract class AnnotationData {
     private final String desc;
@@ -27,7 +28,8 @@ public abstract class AnnotationData {
 
     @Override
     public boolean equals(Object o) {
-        return o != null && getClass() == o.getClass() && Objects.equals(this.properties, ((AnnotationData) o).properties);
+        return o != null && getClass() == o.getClass()
+                && Objects.equals(this.properties, ((AnnotationData) o).properties);
     }
 
     @Override

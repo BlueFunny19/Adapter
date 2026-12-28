@@ -1,5 +1,11 @@
 package org.sinytra.adapter.analysis.locals;
 
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import org.jetbrains.annotations.Nullable;
@@ -8,13 +14,8 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodNode;
-import org.sinytra.adapter.analysis.method.MethodAnalyzer;
 
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import org.sinytra.adapter.analysis.method.MethodAnalyzer;
 
 public class LocalVariableLookup {
     private final InsnList instructions;
@@ -35,10 +36,12 @@ public class LocalVariableLookup {
         this.isNonStatic = !MethodAnalyzer.isStatic(methodNode);
 
         List<LocalVariableNode> localVariables = methodNode.localVariables;
-        this.sortedLocals = localVariables == null ? List.of() : localVariables.stream()
-            .filter(Objects::nonNull)
-            .sorted(Comparator.comparingInt(lvn -> lvn.index))
-            .toList();
+        this.sortedLocals = localVariables == null
+                ? List.of()
+                : localVariables.stream()
+                        .filter(Objects::nonNull)
+                        .sorted(Comparator.comparingInt(lvn -> lvn.index))
+                        .toList();
         for (LocalVariableNode node : this.sortedLocals) {
             this.byIndex.put(node.index, node);
         }
@@ -72,7 +75,9 @@ public class LocalVariableLookup {
 
     @Nullable
     public LocalVariableNode getByParameterOrdinalOrNull(int ordinal) {
-        return ordinal >= 0 && ordinal < this.paramCount ? getByOrdinalOrNull(this.isNonStatic ? ordinal + 1 : ordinal) : null;
+        return ordinal >= 0 && ordinal < this.paramCount
+                ? getByOrdinalOrNull(this.isNonStatic ? ordinal + 1 : ordinal)
+                : null;
     }
 
     @Nullable
@@ -84,7 +89,8 @@ public class LocalVariableLookup {
     public LocalVariableNode getInScopeOrNull(int index, AbstractInsnNode insn) {
         int position = this.instructions.indexOf(insn);
         for (LocalVariableNode node : this.sortedLocals) {
-            if (node.index == index && this.instructions.indexOf(node.start) <= position && position < this.instructions.indexOf(node.end)) {
+            if (node.index == index && this.instructions.indexOf(node.start) <= position
+                    && position < this.instructions.indexOf(node.end)) {
                 return node;
             }
         }
@@ -113,7 +119,7 @@ public class LocalVariableLookup {
 
     public List<LocalVariableNode> getForType(Type type) {
         return this.byType.computeIfAbsent(type, t -> this.sortedLocals.stream()
-            .filter(l -> Type.getType(l.desc).equals(type))
-            .toList());
+                .filter(l -> Type.getType(l.desc).equals(type))
+                .toList());
     }
 }

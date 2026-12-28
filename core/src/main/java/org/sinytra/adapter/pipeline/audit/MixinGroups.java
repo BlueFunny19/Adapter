@@ -1,13 +1,14 @@
 package org.sinytra.adapter.pipeline.audit;
 
-import org.jetbrains.annotations.Nullable;
-import org.objectweb.asm.tree.MethodNode;
-import org.sinytra.adapter.util.MixinBridge;
-
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.tree.MethodNode;
+
+import org.sinytra.adapter.util.MixinBridge;
 
 public class MixinGroups {
     private final Map<String, GroupInfo> groups;

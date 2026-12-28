@@ -2,6 +2,7 @@ package org.sinytra.adapter.model.config;
 
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
+
 import org.sinytra.adapter.model.MethodQualifier;
 import org.sinytra.adapter.model.ann.AtData;
 import org.sinytra.adapter.model.config.key.ControlKeys;

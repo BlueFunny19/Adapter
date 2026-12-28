@@ -1,12 +1,5 @@
 package org.sinytra.adapter.model.config;
 
-import com.google.common.collect.ImmutableMap;
-import org.jetbrains.annotations.Nullable;
-import org.objectweb.asm.tree.AnnotationNode;
-import org.sinytra.adapter.model.ann.AnnotationHandle;
-import org.sinytra.adapter.model.ann.AnnotationValueHandle;
-import org.sinytra.adapter.model.ann.RefMapper;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -15,6 +8,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+
+import com.google.common.collect.ImmutableMap;
+import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.tree.AnnotationNode;
+
+import org.sinytra.adapter.model.ann.AnnotationHandle;
+import org.sinytra.adapter.model.ann.AnnotationValueHandle;
+import org.sinytra.adapter.model.ann.RefMapper;
 
 public class BasePropertyContainer implements MutablePropertyContainer {
     private final Map<PropertyKey<?>, Object> properties = new HashMap<>();
@@ -87,7 +88,8 @@ public class BasePropertyContainer implements MutablePropertyContainer {
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Override
     public void apply(AnnotationHandle handle) {
-        this.properties.forEach((key, value) -> handle.setOrAppendNonNull(key.name(), serialize((PropertyKey) key, value)));
+        this.properties
+                .forEach((key, value) -> handle.setOrAppendNonNull(key.name(), serialize((PropertyKey) key, value)));
     }
 
     @Override
@@ -108,10 +110,12 @@ public class BasePropertyContainer implements MutablePropertyContainer {
 
     @Override
     public boolean equals(Object o) {
-        if (o == null || getClass() != o.getClass()) return false;
+        if (o == null || getClass() != o.getClass())
+            return false;
         BasePropertyContainer container = (BasePropertyContainer) o;
-        return Objects.equals(properties, container.properties) && Objects.equals(unknownValues, container.unknownValues)
-            && Objects.equals(template, container.template);
+        return Objects.equals(properties, container.properties)
+                && Objects.equals(unknownValues, container.unknownValues)
+                && Objects.equals(template, container.template);
     }
 
     @Override
@@ -126,15 +130,18 @@ public class BasePropertyContainer implements MutablePropertyContainer {
         return new BasePropertyContainer(this.template);
     }
 
-    public static MutablePropertyContainer parseValid(AnnotationHandle handle, @Nullable PropertyContainerTemplate template, RefMapper mapper) {
+    public static MutablePropertyContainer parseValid(AnnotationHandle handle,
+            @Nullable PropertyContainerTemplate template, RefMapper mapper) {
         MutablePropertyContainer container = parse(handle, template, mapper);
         return container.validate() ? container : null;
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    public static MutablePropertyContainer parse(AnnotationHandle handle, @Nullable PropertyContainerTemplate template, RefMapper mapper) {
+    public static MutablePropertyContainer parse(AnnotationHandle handle, @Nullable PropertyContainerTemplate template,
+            RefMapper mapper) {
         BasePropertyContainer container = new BasePropertyContainer(template);
-        if (template == null) return container;
+        if (template == null)
+            return container;
 
         Set<String> known = new HashSet<>();
         template.getKeys().forEach(key -> known.add(key.name()));
@@ -147,7 +154,8 @@ public class BasePropertyContainer implements MutablePropertyContainer {
 
         for (PropertyKey key : template.getKeys()) {
             Object value = handle.getValue(key.name()).map(AnnotationValueHandle::get).orElse(null);
-            if (value == null) continue;
+            if (value == null)
+                continue;
 
             if (key.parser() != null) {
                 try {
@@ -157,7 +165,8 @@ public class BasePropertyContainer implements MutablePropertyContainer {
                     throw new RuntimeException("Error parsing property '%s'".formatted(key.name()), e);
                 }
             } else {
-                throw new IllegalStateException("Cannot parse for key %s, it does not define a parser".formatted(key.name()));
+                throw new IllegalStateException(
+                        "Cannot parse for key %s, it does not define a parser".formatted(key.name()));
             }
         }
 

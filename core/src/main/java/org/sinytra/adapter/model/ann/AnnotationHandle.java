@@ -1,8 +1,5 @@
 package org.sinytra.adapter.model.ann;
 
-import org.jetbrains.annotations.Nullable;
-import org.objectweb.asm.tree.AnnotationNode;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -10,6 +7,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+
+import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.tree.AnnotationNode;
 
 public final class AnnotationHandle {
     private final AnnotationNode annotationNode;
@@ -40,13 +40,14 @@ public final class AnnotationHandle {
 
     public Optional<AnnotationHandle> getNested(String key) {
         return getValue(key)
-            .<AnnotationNode>flatMap(AnnotationValueHandle::maybeUnwrap)
-            .map(AnnotationHandle::new);
+                .<AnnotationNode>flatMap(AnnotationValueHandle::maybeUnwrap)
+                .map(AnnotationHandle::new);
     }
 
     @SuppressWarnings("unchecked")
     public <T> Optional<AnnotationValueHandle<T>> getValue(String key) {
-        AnnotationValueHandle<T> handle = (AnnotationValueHandle<T>) this.handleCache.computeIfAbsent(key, k -> AnnotationValueHandle.create(this.annotationNode, key).orElse(null));
+        AnnotationValueHandle<T> handle = (AnnotationValueHandle<T>) this.handleCache.computeIfAbsent(key,
+                k -> AnnotationValueHandle.create(this.annotationNode, key).orElse(null));
         return Optional.ofNullable(handle);
     }
 
@@ -80,9 +81,8 @@ public final class AnnotationHandle {
             removeValues(key);
         } else {
             getValue(key).ifPresentOrElse(
-                v -> v.set(value),
-                () -> appendValue(key, value)
-            );
+                    v -> v.set(value),
+                    () -> appendValue(key, value));
         }
     }
 }

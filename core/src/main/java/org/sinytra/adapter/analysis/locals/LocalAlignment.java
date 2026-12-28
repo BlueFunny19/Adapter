@@ -1,12 +1,13 @@
 package org.sinytra.adapter.analysis.locals;
 
+import java.util.function.UnaryOperator;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.IincInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
-import org.sinytra.adapter.analysis.compare.MethodAlignment;
 
-import java.util.function.UnaryOperator;
+import org.sinytra.adapter.analysis.compare.MethodAlignment;
 
 public final class LocalAlignment {
     private final MethodAlignment alignment;

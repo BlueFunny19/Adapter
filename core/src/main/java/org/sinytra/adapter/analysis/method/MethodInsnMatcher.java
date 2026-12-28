@@ -1,13 +1,14 @@
 package org.sinytra.adapter.analysis.method;
 
+import java.util.List;
+import java.util.function.UnaryOperator;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.LabelNode;
+
 import org.sinytra.adapter.analysis.InsnTraversal;
 import org.sinytra.adapter.analysis.compare.InstructionMatcher;
-
-import java.util.List;
-import java.util.function.UnaryOperator;
 
 public class MethodInsnMatcher {
     private static final UnaryOperator<AbstractInsnNode> FORWARD = InsnTraversal.FORWARD;
@@ -26,16 +27,17 @@ public class MethodInsnMatcher {
     @Nullable
     private static LabelNode findFirstLabelInsn(AbstractInsnNode insn, UnaryOperator<AbstractInsnNode> operator) {
         return InsnTraversal.walk(insn, operator)
-            .filter(LabelNode.class::isInstance)
-            .map(LabelNode.class::cast)
-            .findFirst()
-            .orElse(null);
+                .filter(LabelNode.class::isInstance)
+                .map(LabelNode.class::cast)
+                .findFirst()
+                .orElse(null);
     }
 
-    private static List<AbstractInsnNode> getInsns(AbstractInsnNode root, int range, UnaryOperator<AbstractInsnNode> operator) {
+    private static List<AbstractInsnNode> getInsns(AbstractInsnNode root, int range,
+            UnaryOperator<AbstractInsnNode> operator) {
         return InsnTraversal.walk(root, operator)
-            .filter(insn -> !InsnTraversal.isDebugNode(insn))
-            .limit(range)
-            .toList();
+                .filter(insn -> !InsnTraversal.isDebugNode(insn))
+                .limit(range)
+                .toList();
     }
 }

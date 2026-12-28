@@ -1,12 +1,12 @@
 package org.sinytra.adapter.model.param;
 
-import com.google.common.collect.ImmutableMap;
-import org.objectweb.asm.AnnotationVisitor;
-import org.objectweb.asm.tree.AnnotationNode;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+
+import com.google.common.collect.ImmutableMap;
+import org.objectweb.asm.AnnotationVisitor;
+import org.objectweb.asm.tree.AnnotationNode;
 
 public class Annotation {
     private final String desc;
@@ -39,9 +39,11 @@ public class Annotation {
 
     @Override
     public boolean equals(Object o) {
-        if (o == null || getClass() != o.getClass()) return false;
+        if (o == null || getClass() != o.getClass())
+            return false;
         Annotation that = (Annotation) o;
-        return visible == that.visible && Objects.equals(desc, that.desc) && Objects.equals(properties, that.properties);
+        return visible == that.visible && Objects.equals(desc, that.desc)
+                && Objects.equals(properties, that.properties);
     }
 
     @Override

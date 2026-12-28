@@ -1,11 +1,11 @@
 package org.sinytra.adapter.pipeline.resolver.rewrite;
 
+import java.util.List;
+
 import org.sinytra.adapter.model.config.Configurations;
 import org.sinytra.adapter.pipeline.Recipe;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.pipeline.resolver.Resolver;
-
-import java.util.List;
 
 public final class RewriteResolver implements Resolver {
     private final List<RewriteRule> rules;

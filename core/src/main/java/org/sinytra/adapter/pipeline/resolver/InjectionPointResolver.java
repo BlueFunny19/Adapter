@@ -1,14 +1,18 @@
 package org.sinytra.adapter.pipeline.resolver;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
+
 import org.sinytra.adapter.model.MethodQualifier;
 import org.sinytra.adapter.model.TargetPair;
 import org.sinytra.adapter.model.Targets;
 import org.sinytra.adapter.model.ann.AtData;
-import org.sinytra.adapter.model.config.key.MixinKeys;
 import org.sinytra.adapter.model.config.Configuration;
+import org.sinytra.adapter.model.config.key.MixinKeys;
 import org.sinytra.adapter.pipeline.Recipe;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.pipeline.locate.Candidate;
@@ -21,14 +25,12 @@ import org.sinytra.adapter.pipeline.locate.Scope;
 import org.sinytra.adapter.pipeline.locate.ScopeSearch;
 import org.sinytra.adapter.pipeline.locate.SelectedLocator;
 
-import java.util.ArrayList;
-import java.util.List;
-
 public class InjectionPointResolver implements Resolver {
     private final List<LocatorChain> chains = new ArrayList<>();
 
     public InjectionPointResolver() {
-        addChain(new LocatorChain(List.of(new SameMethodLocator(), new SelectedLocator(), new ReplacedCallLocator()), ScopeSearch.Reach.CALLS));
+        addChain(new LocatorChain(List.of(new SameMethodLocator(), new SelectedLocator(), new ReplacedCallLocator()),
+                ScopeSearch.Reach.CALLS));
     }
 
     public InjectionPointResolver addChain(LocatorChain chain) {
@@ -61,29 +63,33 @@ public class InjectionPointResolver implements Resolver {
         Configuration dirty = recipe.dirty();
 
         String targetClass = dirty.getTargetClass();
-        if (targetClass == null) return null;
+        if (targetClass == null)
+            return null;
 
         MethodQualifier targetQualifier = dirty.getTargetMethod();
-        if (targetQualifier == null) return null;
+        if (targetQualifier == null)
+            return null;
 
-        TargetPair dirtyTarget = context.dirtyMethods().resolveDeclared(targetQualifier.withOwner(Type.getObjectType(targetClass)));
-        if (dirtyTarget == null) return null;
+        TargetPair dirtyTarget = context.dirtyMethods()
+                .resolveDeclared(targetQualifier.withOwner(Type.getObjectType(targetClass)));
+        if (dirtyTarget == null)
+            return null;
 
         // Try reusing the original
         List<AbstractInsnNode> insns = context.injections().find(dirtyTarget);
         TargetPair cleanTarget = recipe.getCleanTarget();
         if (!insns.isEmpty() && (cleanTarget == null || selectsLocatedInsns(context, cleanTarget, dirtyTarget, insns))
-            && selectsSameLocal(context, recipe, dirtyTarget, insns.getFirst())
-        ) {
+                && selectsSameLocal(context, recipe, dirtyTarget, insns.getFirst())) {
             return dirty.copyClean()
-                .inheritAtData()
-                .inheritProperty(MixinKeys.TARGET_CONSTANT);
+                    .inheritAtData()
+                    .inheritProperty(MixinKeys.TARGET_CONSTANT);
         }
 
         return null;
     }
 
-    private static boolean selectsSameLocal(MixinContext context, Recipe recipe, TargetPair dirtyTarget, AbstractInsnNode dirtyInsn) {
+    private static boolean selectsSameLocal(MixinContext context, Recipe recipe, TargetPair dirtyTarget,
+            AbstractInsnNode dirtyInsn) {
         TargetPair cleanTarget = recipe.getCleanTarget();
         AtData cleanAt = recipe.clean().getAtData();
         if (cleanTarget == null || cleanAt == null || !Describer.isLocalAt(context, cleanAt)) {
@@ -95,14 +101,16 @@ public class InjectionPointResolver implements Resolver {
         }
         Type type = Type.getReturnType(context.methodNode().desc);
         int cleanSlot = context.locals().resolveSelectedLocal(cleanTarget, cleanInsn, type);
-        int expected = cleanSlot != -1 ? LocalLocator.resolve(context, recipe, cleanTarget, cleanSlot, cleanInsn, dirtyTarget) : -1;
+        int expected = cleanSlot != -1
+                ? LocalLocator.resolve(context, recipe, cleanTarget, cleanSlot, cleanInsn, dirtyTarget)
+                : -1;
         return expected == -1 || context.locals().resolveSelectedLocal(dirtyTarget, dirtyInsn, type) == expected;
     }
 
-    public static boolean selectsLocatedInsns(MixinContext context, TargetPair cleanTarget, TargetPair dirtyTarget, List<AbstractInsnNode> dirtyInsns) {
+    public static boolean selectsLocatedInsns(MixinContext context, TargetPair cleanTarget, TargetPair dirtyTarget,
+            List<AbstractInsnNode> dirtyInsns) {
         if (!cleanTarget.methodNode().name.equals(dirtyTarget.methodNode().name)
-            || !cleanTarget.methodNode().desc.equals(dirtyTarget.methodNode().desc)
-        ) {
+                || !cleanTarget.methodNode().desc.equals(dirtyTarget.methodNode().desc)) {
             return true;
         }
         Scope scope = Scope.of(new Targets(cleanTarget, dirtyTarget));

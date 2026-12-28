@@ -1,27 +1,28 @@
 package org.sinytra.adapter.pipeline.audit;
 
-import com.mojang.logging.LogUtils;
-import it.unimi.dsi.fastutil.Pair;
-import org.jetbrains.annotations.Nullable;
-import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.MethodNode;
-import org.sinytra.adapter.api.AuditTrail;
-import org.sinytra.adapter.model.config.Configuration;
-import org.sinytra.adapter.model.config.key.MixinKeys;
-import org.sinytra.adapter.pipeline.audit.MixinGroups.GroupInfo;
-import org.sinytra.adapter.pipeline.ctx.MixinContext;
-import org.slf4j.Logger;
+import static org.sinytra.adapter.util.AdapterUtil.MIXINPATCH;
 
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.Map.Entry;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import static org.sinytra.adapter.util.AdapterUtil.MIXINPATCH;
+import com.mojang.logging.LogUtils;
+import it.unimi.dsi.fastutil.Pair;
+import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.slf4j.Logger;
+
+import org.sinytra.adapter.api.AuditTrail;
+import org.sinytra.adapter.model.config.Configuration;
+import org.sinytra.adapter.model.config.key.MixinKeys;
+import org.sinytra.adapter.pipeline.audit.MixinGroups.GroupInfo;
+import org.sinytra.adapter.pipeline.ctx.MixinContext;
 
 public class AuditTrailImpl implements AuditTrail {
     private static final DecimalFormat FORMAT = new DecimalFormat("##.00");
@@ -48,7 +49,9 @@ public class AuditTrailImpl implements AuditTrail {
 
     private void recordAudit(Object transform, @Nullable MethodNode methodNode, Candidate candidate, String message) {
         synchronized (this.auditTrail) {
-            AuditLog auditLog = this.auditTrail.computeIfAbsent(candidate, k -> new AuditLog(methodNode != null ? methodNode.name + methodNode.desc : null, new ArrayList<>()));
+            AuditLog auditLog = this.auditTrail.computeIfAbsent(candidate,
+                    k -> new AuditLog(methodNode != null ? methodNode.name + methodNode.desc : null,
+                            new ArrayList<>()));
             List<Pair<Object, StringBuilder>> entries = auditLog.entries();
 
             StringBuilder builder;
@@ -68,8 +71,8 @@ public class AuditTrailImpl implements AuditTrail {
         Candidate candidate = new Candidate(context.classNode(), context.methodNode());
         this.candidates.compute(candidate, (key, prev) -> {
             boolean isNotRequired = configuration.getProperty(MixinKeys.REQUIRE)
-                .map(i -> i == 0)
-                .orElse(false);
+                    .map(i -> i == 0)
+                    .orElse(false);
             Match maybeIgnore = match == Match.NONE && isNotRequired ? Match.IGNORED : match;
             return prev == null ? maybeIgnore : prev.or(maybeIgnore);
         });
@@ -78,7 +81,8 @@ public class AuditTrailImpl implements AuditTrail {
     @Override
     public void recordRejection(MixinContext context, Configuration configuration) {
         boolean isNotRequired = configuration.getProperty(MixinKeys.REQUIRE).map(i -> i == 0).orElse(false);
-        this.candidates.put(new Candidate(context.classNode(), context.methodNode()), isNotRequired ? Match.IGNORED : Match.NONE);
+        this.candidates.put(new Candidate(context.classNode(), context.methodNode()),
+                isNotRequired ? Match.IGNORED : Match.NONE);
     }
 
     public String getCompleteReport() {
@@ -87,16 +91,16 @@ public class AuditTrailImpl implements AuditTrail {
         getSummaryLines().forEach(l -> builder.append(l).append("\n"));
 
         List<Map.Entry<Candidate, Match>> failed = this.candidates.entrySet().stream()
-            .filter(m -> m.getValue() == Match.NONE || m.getValue() == Match.IGNORED)
-            .toList();
+                .filter(m -> m.getValue() == Match.NONE || m.getValue() == Match.IGNORED)
+                .toList();
         if (!failed.isEmpty()) {
             builder.append("\n=============== Failed mixins ===============");
             failed.forEach(e -> builder.append("\n")
-                .append(e.getValue() == Match.IGNORED ? "(ignored) " : "")
-                .append(e.getKey().classNode().name)
-                .append(" ")
-                .append(e.getKey().methodNode().name)
-                .append(e.getKey().methodNode().desc));
+                    .append(e.getValue() == Match.IGNORED ? "(ignored) " : "")
+                    .append(e.getKey().classNode().name)
+                    .append(" ")
+                    .append(e.getKey().methodNode().name)
+                    .append(e.getKey().methodNode().desc));
             builder.append("\n=============================================\n\n");
         } else {
             builder.append("\n");
@@ -111,7 +115,8 @@ public class AuditTrailImpl implements AuditTrail {
                 if (auditLog.originalMethod() == null) {
                     builder.append("Mixin class ").append(candidate.classNode().name);
                 } else {
-                    builder.append("Mixin method ").append(candidate.classNode().name).append(" ").append(auditLog.originalMethod());
+                    builder.append("Mixin method ").append(candidate.classNode().name).append(" ")
+                            .append(auditLog.originalMethod());
                 }
 
                 for (Pair<Object, StringBuilder> record : auditLog.entries()) {
@@ -128,9 +133,9 @@ public class AuditTrailImpl implements AuditTrail {
     @Override
     public List<Candidate> getFailingMixins() {
         return this.candidates.entrySet().stream()
-            .filter(m -> m.getValue() == Match.NONE)
-            .map(Map.Entry::getKey)
-            .toList();
+                .filter(m -> m.getValue() == Match.NONE)
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
     @Override
@@ -174,10 +179,12 @@ public class AuditTrailImpl implements AuditTrail {
         synchronized (this.candidates) {
             for (Entry<Candidate, Match> entry : Set.copyOf(this.candidates.entrySet())) {
                 Candidate candidate = entry.getKey();
-                if (entry.getValue() != Match.NONE || candidate.classNode() != classNode) continue;
+                if (entry.getValue() != Match.NONE || candidate.classNode() != classNode)
+                    continue;
 
                 GroupInfo group = groups.getGroupInfo(candidate.methodNode());
-                if (group == null) continue;
+                if (group == null)
+                    continue;
 
                 if (isGroupSatisfied(classNode, group)) {
                     this.candidates.put(candidate, Match.IGNORED);
@@ -209,13 +216,12 @@ public class AuditTrailImpl implements AuditTrail {
         double accuracy = total == 0 ? 0 : (successful + partial / 2.0) / total * 100;
 
         return List.of(
-            "==== Connector Mixin Patch Audit Summary ====",
-            "Successful: %s".formatted(successful),
-            "Partial: %s".formatted(partial),
-            "Failed: %s%s".formatted(failed, silenced > 0 ? " (%s ignored)".formatted(silenced) : ""),
-            "Success rate: %s%%        Accuracy: %s%%".formatted(FORMAT.format(rate), FORMAT.format(accuracy)),
-            "============================================="
-        );
+                "==== Connector Mixin Patch Audit Summary ====",
+                "Successful: %s".formatted(successful),
+                "Partial: %s".formatted(partial),
+                "Failed: %s%s".formatted(failed, silenced > 0 ? " (%s ignored)".formatted(silenced) : ""),
+                "Success rate: %s%%        Accuracy: %s%%".formatted(FORMAT.format(rate), FORMAT.format(accuracy)),
+                "=============================================");
     }
 
     public boolean hasFailingMixins() {

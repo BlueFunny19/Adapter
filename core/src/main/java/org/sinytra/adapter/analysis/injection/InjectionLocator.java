@@ -1,15 +1,9 @@
 package org.sinytra.adapter.analysis.injection;
 
-import org.jetbrains.annotations.Nullable;
-import org.objectweb.asm.Type;
-import org.objectweb.asm.tree.AbstractInsnNode;
-import org.objectweb.asm.tree.AnnotationNode;
-import org.objectweb.asm.tree.InsnList;
-import org.sinytra.adapter.model.TargetPair;
-import org.sinytra.adapter.model.ann.AnnotationHandle;
-import org.sinytra.adapter.model.ann.SliceData;
-import org.sinytra.adapter.pipeline.ctx.MixinContext;
-import org.sinytra.adapter.util.MixinBridge;
+import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.AT_SHIFT;
+import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_AT;
+import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_CONSTANT;
+import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_SLICE;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,18 +12,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.AT_SHIFT;
-import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_AT;
-import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_CONSTANT;
-import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_SLICE;
+import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.AnnotationNode;
+import org.objectweb.asm.tree.InsnList;
+
+import org.sinytra.adapter.model.TargetPair;
+import org.sinytra.adapter.model.ann.AnnotationHandle;
+import org.sinytra.adapter.model.ann.SliceData;
+import org.sinytra.adapter.pipeline.ctx.MixinContext;
+import org.sinytra.adapter.util.MixinBridge;
 
 public final class InjectionLocator {
     private final MixinContext context;
     private final Map<CacheKey, List<AbstractInsnNode>> cache;
 
     private record CacheKey(TargetPair target, boolean keepShift, boolean ignoreSlice,
-                            @Nullable Object injectionPoint, @Nullable Object methodAnnotation
-    ) {
+            @Nullable Object injectionPoint, @Nullable Object methodAnnotation) {
     }
 
     public InjectionLocator(MixinContext context) {
@@ -51,9 +51,8 @@ public final class InjectionLocator {
             return compute(target, query);
         }
         CacheKey key = new CacheKey(
-            target, query.keepShift(), query.ignoreSlice(),
-            annotationKey(this.context.injectionPointAnnotation()), annotationKey(this.context.methodAnnotation())
-        );
+                target, query.keepShift(), query.ignoreSlice(),
+                annotationKey(this.context.injectionPointAnnotation()), annotationKey(this.context.methodAnnotation()));
         List<AbstractInsnNode> insns = this.cache.get(key);
         if (insns == null) {
             insns = compute(target, query);
@@ -105,12 +104,15 @@ public final class InjectionLocator {
 
     private List<AbstractInsnNode> compute(TargetPair target, InjectionQuery query) {
         AnnotationHandle injectionPoint = this.context.injectionPointAnnotation();
-        InjectionQuery.Source kind = query.source() == InjectionQuery.Source.CURRENT && injectionPoint == null ? InjectionQuery.Source.CONSTANT : query.source();
+        InjectionQuery.Source kind = query.source() == InjectionQuery.Source.CURRENT && injectionPoint == null
+                ? InjectionQuery.Source.CONSTANT
+                : query.source();
         AnnotationHandle source = switch (kind) {
             case CURRENT -> injectionPoint;
             case AT, SLICE_BOUNDARY -> new AnnotationHandle(Objects.requireNonNull(query.at()).toAnnotationNode());
-            case CONSTANT -> query.constantData() != null ? new AnnotationHandle(query.constantData().toAnnotationNode())
-                : this.context.methodAnnotation().getNested(PROPERTY_CONSTANT).orElse(null);
+            case CONSTANT -> query.constantData() != null
+                    ? new AnnotationHandle(query.constantData().toAnnotationNode())
+                    : this.context.methodAnnotation().getNested(PROPERTY_CONSTANT).orElse(null);
         };
         if (source == null) {
             return List.of();
@@ -130,19 +132,23 @@ public final class InjectionLocator {
                 parent.setOrAppendNonNull(PROPERTY_AT, node.unwrap());
                 yield session.findInjectionPoint(parent.unwrap(), node.unwrap(), slice);
             }
-            case CONSTANT -> session.findConstant(node.unwrap(), Type.getReturnType(this.context.methodNode().desc).getDescriptor(), slice);
+            case CONSTANT -> session.findConstant(node.unwrap(),
+                    Type.getReturnType(this.context.methodNode().desc).getDescriptor(), slice);
         };
     }
 
     private MixinBridge.Session session(TargetPair target) {
-        return MixinBridge.session(this.context.classNode().name, this.context.methodNode(), target.classNode(), target.methodNode(), this.context.environment());
+        return MixinBridge.session(this.context.classNode().name, this.context.methodNode(), target.classNode(),
+                target.methodNode(), this.context.environment());
     }
 
     @Nullable
     private AnnotationNode getSlice() {
         return this.context.methodAnnotation().getValue(PROPERTY_SLICE)
-            .map(handle -> handle.get() instanceof List<?> list ? (list.isEmpty() ? null : (AnnotationNode) list.getFirst()) : (AnnotationNode) handle.get())
-            .orElse(null);
+                .map(handle -> handle.get() instanceof List<?> list
+                        ? (list.isEmpty() ? null : (AnnotationNode) list.getFirst())
+                        : (AnnotationNode) handle.get())
+                .orElse(null);
     }
 
     @Nullable

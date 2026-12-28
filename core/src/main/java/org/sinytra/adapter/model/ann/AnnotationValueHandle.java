@@ -1,9 +1,9 @@
 package org.sinytra.adapter.model.ann;
 
-import org.objectweb.asm.tree.AnnotationNode;
-
 import java.util.List;
 import java.util.Optional;
+
+import org.objectweb.asm.tree.AnnotationNode;
 
 public class AnnotationValueHandle<T> {
     private List<Object> origin;
@@ -54,7 +54,8 @@ public class AnnotationValueHandle<T> {
 
     public <U> U unwrap() {
         assertValid();
-        return this.<U>maybeUnwrap().orElseThrow(() -> new IllegalArgumentException("List '%s' contained no elements".formatted(this.key)));
+        return this.<U>maybeUnwrap()
+                .orElseThrow(() -> new IllegalArgumentException("List '%s' contained no elements".formatted(this.key)));
     }
 
     public void set(T value) {

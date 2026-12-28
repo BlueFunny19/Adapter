@@ -1,11 +1,15 @@
 package org.sinytra.adapter.pipeline.processor;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.analysis.injection.InjectionQuery;
 import org.sinytra.adapter.analysis.locals.LocalVariableLookup;
 import org.sinytra.adapter.analysis.method.InheritanceHandler;
@@ -24,10 +28,6 @@ import org.sinytra.adapter.pipeline.locate.Describer;
 import org.sinytra.adapter.pipeline.locate.LocalLocator;
 import org.sinytra.adapter.util.AdapterUtil;
 import org.sinytra.adapter.util.MixinBridge;
-
-import java.util.ArrayList;
-import java.util.List;
-
 
 public class SugarLocalProcessor implements Processor {
     @Override
@@ -53,8 +53,10 @@ public class SugarLocalProcessor implements Processor {
         }
 
         String mixin = context.classNode().name;
-        MixinBridge.Session cleanSession = MixinBridge.session(mixin, cleanHandler, cleanTarget.classNode(), cleanTarget.methodNode(), context.environment());
-        MixinBridge.Session dirtySession = MixinBridge.session(mixin, handler, dirtyTarget.classNode(), dirtyTarget.methodNode(), context.environment());
+        MixinBridge.Session cleanSession = MixinBridge.session(mixin, cleanHandler, cleanTarget.classNode(),
+                cleanTarget.methodNode(), context.environment());
+        MixinBridge.Session dirtySession = MixinBridge.session(mixin, handler, dirtyTarget.classNode(),
+                dirtyTarget.methodNode(), context.environment());
         TargetPair origin = recipe.getNewCleanTarget();
         boolean sameMethod = origin != null && origin.isSameMethod(dirtyTarget);
         boolean changed = false;
@@ -85,7 +87,8 @@ public class SugarLocalProcessor implements Processor {
                 context.recordCtxAudit("Can't select local %s for @Local parameter %s of type %s", slot, index, type);
                 continue;
             }
-            AnnotationNode newSelector = Describer.describeLocalSelector(context, dirtySession, selector, dirtyTarget, dirtyInsn, slot, dirtyType);
+            AnnotationNode newSelector = Describer.describeLocalSelector(context, dirtySession, selector, dirtyTarget,
+                    dirtyInsn, slot, dirtyType);
             if (newSelector == null) {
                 context.recordCtxAudit("Can't select local %s for @Local parameter %s", slot, index);
                 continue;
@@ -116,10 +119,11 @@ public class SugarLocalProcessor implements Processor {
     @Nullable
     public static AnnotationNode getLocalAnnotation(MethodNode method, int index) {
         for (List<AnnotationNode>[] annotations : List.of(
-            method.invisibleParameterAnnotations != null ? method.invisibleParameterAnnotations : new List[0],
-            method.visibleParameterAnnotations != null ? method.visibleParameterAnnotations : new List[0]
-        )) {
-            AnnotationNode local = index < annotations.length ? AdapterUtil.getAnnotation(annotations[index], MixinAnnotations.LOCAL) : null;
+                method.invisibleParameterAnnotations != null ? method.invisibleParameterAnnotations : new List[0],
+                method.visibleParameterAnnotations != null ? method.visibleParameterAnnotations : new List[0])) {
+            AnnotationNode local = index < annotations.length
+                    ? AdapterUtil.getAnnotation(annotations[index], MixinAnnotations.LOCAL)
+                    : null;
             if (local != null) {
                 return local;
             }

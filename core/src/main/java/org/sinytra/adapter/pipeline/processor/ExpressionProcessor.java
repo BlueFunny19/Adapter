@@ -1,14 +1,15 @@
 package org.sinytra.adapter.pipeline.processor;
 
+import java.util.ArrayList;
+
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.model.ann.ExpressionData;
 import org.sinytra.adapter.model.config.Configuration;
 import org.sinytra.adapter.model.config.key.IntentKeys;
 import org.sinytra.adapter.pipeline.Recipe;
 import org.sinytra.adapter.pipeline.TxResult;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
-
-import java.util.ArrayList;
 
 public class ExpressionProcessor implements Processor {
     @Override

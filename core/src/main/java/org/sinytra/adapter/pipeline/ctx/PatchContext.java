@@ -1,6 +1,7 @@
 package org.sinytra.adapter.pipeline.ctx;
 
 import org.jetbrains.annotations.Nullable;
+
 import org.sinytra.adapter.api.ClassPatchContext;
 import org.sinytra.adapter.model.ann.ClassTarget;
 import org.sinytra.adapter.model.ann.RefMapper;

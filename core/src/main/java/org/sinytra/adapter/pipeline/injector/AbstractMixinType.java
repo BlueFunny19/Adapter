@@ -1,11 +1,11 @@
 package org.sinytra.adapter.pipeline.injector;
 
-import org.sinytra.adapter.model.config.PropertyContainerTemplate;
-
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
+
+import org.sinytra.adapter.model.config.PropertyContainerTemplate;
 
 public abstract class AbstractMixinType implements MixinType {
     private final PropertyContainerTemplate template;
