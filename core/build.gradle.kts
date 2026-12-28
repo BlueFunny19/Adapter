@@ -16,11 +16,19 @@ dependencies {
     api(libs.asm.analysis)
     api(libs.asm.util)
 
+    api(libs.guava)
+    api(libs.slf4j)
+    api(libs.mixin)
     implementation(libs.logging)
-    implementation(libs.guava)
-    implementation(libs.slf4j)
-    implementation(libs.mixin)
     compileOnly(libs.annotations)
+
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 tasks.jar {
