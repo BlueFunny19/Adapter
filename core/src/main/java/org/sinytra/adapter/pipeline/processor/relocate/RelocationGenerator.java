@@ -1,5 +1,13 @@
 package org.sinytra.adapter.pipeline.processor.relocate;
 
+import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_ARGS_ONLY;
+import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_INDEX;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.Handle;
@@ -19,6 +27,7 @@ import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
+
 import org.sinytra.adapter.analysis.method.MethodAnalyzer;
 import org.sinytra.adapter.api.PatchEnvironment;
 import org.sinytra.adapter.model.MethodQualifier;
@@ -30,14 +39,6 @@ import org.sinytra.adapter.model.constant.TypeConstants;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.util.AdapterUtil;
 import org.sinytra.adapter.util.OpcodeUtil;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
-import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_ARGS_ONLY;
-import static org.sinytra.adapter.model.constant.MixinAnnotationConstants.PROPERTY_INDEX;
 
 public final class RelocationGenerator {
     public static MethodNode generateMirror(MixinContext context, String destinationClass, RelocationPlan.Mirror plan) {
@@ -74,11 +75,13 @@ public final class RelocationGenerator {
 
         String name = handler.name + "$adapter$mirror$" + simpleName(context.classNode());
         String desc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), params.toArray(Type[]::new));
-        MethodNode mirror = new MethodNode(Opcodes.ACC_PRIVATE | (isStatic ? Opcodes.ACC_STATIC : 0), name, desc, null, null);
+        MethodNode mirror = new MethodNode(Opcodes.ACC_PRIVATE | (isStatic ? Opcodes.ACC_STATIC : 0), name, desc, null,
+                null);
         mirror.visibleAnnotations = new ArrayList<>(handler.visibleAnnotations);
         copyParameterAnnotations(handler, mirror, plan.params());
         for (ValueSource.Captured capture : captured) {
-            AnnotationVisitor local = mirror.visitParameterAnnotation(paramIndices.get(capture), MixinAnnotations.LOCAL, false);
+            AnnotationVisitor local = mirror.visitParameterAnnotation(paramIndices.get(capture), MixinAnnotations.LOCAL,
+                    false);
             local.visit(PROPERTY_ARGS_ONLY, capture.argsOnly());
             local.visit(PROPERTY_INDEX, capture.slot());
         }
@@ -134,7 +137,8 @@ public final class RelocationGenerator {
         return mirror;
     }
 
-    private static int loadReceiver(GeneratorAdapter gen, ValueSource receiver, Map<ValueSource, Integer> paramIndices, List<Type> params, ClassNode handlerOwner) {
+    private static int loadReceiver(GeneratorAdapter gen, ValueSource receiver, Map<ValueSource, Integer> paramIndices,
+            List<Type> params, ClassNode handlerOwner) {
         int size = load(gen, receiver, paramIndices);
         Type ownerType = Type.getObjectType(handlerOwner.name);
         if (!params.get(argIndex(receiver, paramIndices)).equals(ownerType)) {
@@ -157,7 +161,8 @@ public final class RelocationGenerator {
             gen.arrayStore(TypeConstants.OBJECT_TYPE);
             operandSize = Math.max(operandSize, params.get(i).getSize());
         }
-        gen.invokeInterface(TypeConstants.OPERATION_TYPE, new Method("call", TypeConstants.OBJECT_TYPE, new Type[]{Type.getType(Object[].class)}));
+        gen.invokeInterface(TypeConstants.OPERATION_TYPE,
+                new Method("call", TypeConstants.OBJECT_TYPE, new Type[]{Type.getType(Object[].class)}));
         Type returnType = gen.getReturnType();
         if (returnType == Type.VOID_TYPE) {
             gen.pop();
@@ -172,7 +177,8 @@ public final class RelocationGenerator {
         MethodInsnNode call = guard.via().call();
         int ordinal = 0;
         for (AbstractInsnNode insn = origin.methodNode().instructions.getFirst(); insn != call; insn = insn.getNext()) {
-            if (insn instanceof MethodInsnNode other && other.owner.equals(call.owner) && other.name.equals(call.name) && other.desc.equals(call.desc)) {
+            if (insn instanceof MethodInsnNode other && other.owner.equals(call.owner) && other.name.equals(call.name)
+                    && other.desc.equals(call.desc)) {
                 ordinal++;
             }
         }
@@ -188,10 +194,9 @@ public final class RelocationGenerator {
             }
             depth = new FieldNode(Opcodes.ACC_PRIVATE, name, Type.INT_TYPE.getDescriptor(), null, null);
             methods = List.of(
-                generateIsActive(generatedTarget, depth),
-                generateDepthChange(origin, call, ordinal, generatedTarget, depth, 1),
-                generateDepthChange(origin, call, ordinal, generatedTarget, depth, -1)
-            );
+                    generateIsActive(generatedTarget, depth),
+                    generateDepthChange(origin, call, ordinal, generatedTarget, depth, 1),
+                    generateDepthChange(origin, call, ordinal, generatedTarget, depth, -1));
             generatedTarget.fields.add(depth);
             generatedTarget.methods.addAll(methods);
         }
@@ -222,10 +227,14 @@ public final class RelocationGenerator {
         return active;
     }
 
-    private static MethodNode generateDepthChange(TargetPair origin, MethodInsnNode call, int ordinal, ClassNode generatedTarget, FieldNode depth, int change) {
-        Type callback = Type.getReturnType(origin.methodNode().desc) == Type.VOID_TYPE ? TypeConstants.CI_TYPE : TypeConstants.CIR_TYPE;
+    private static MethodNode generateDepthChange(TargetPair origin, MethodInsnNode call, int ordinal,
+            ClassNode generatedTarget, FieldNode depth, int change) {
+        Type callback = Type.getReturnType(origin.methodNode().desc) == Type.VOID_TYPE
+                ? TypeConstants.CI_TYPE
+                : TypeConstants.CIR_TYPE;
         String name = depth.name + (change > 0 ? "$enter" : "$exit");
-        MethodNode inject = new MethodNode(Opcodes.ACC_PRIVATE, name, Type.getMethodDescriptor(Type.VOID_TYPE, callback), null, null);
+        MethodNode inject = new MethodNode(Opcodes.ACC_PRIVATE, name,
+                Type.getMethodDescriptor(Type.VOID_TYPE, callback), null, null);
         AnnotationVisitor annotation = inject.visitAnnotation(MixinAnnotations.INJECT, true);
         AnnotationVisitor method = annotation.visitArray("method");
         method.visit(null, origin.methodNode().name + origin.methodNode().desc);
@@ -267,8 +276,10 @@ public final class RelocationGenerator {
         if (plan.makeStatic()) {
             AdapterUtil.makeStatic(context.methodNode());
         }
-        if (MethodAnalyzer.isStatic(context.methodNode()) && (context.methodNode().access & Opcodes.ACC_SYNTHETIC) == 0) {
-            context.methodNode().access = OpcodeUtil.setAccessVisibility(context.methodNode().access, Opcodes.ACC_PRIVATE);
+        if (MethodAnalyzer.isStatic(context.methodNode())
+                && (context.methodNode().access & Opcodes.ACC_SYNTHETIC) == 0) {
+            context.methodNode().access = OpcodeUtil.setAccessVisibility(context.methodNode().access,
+                    Opcodes.ACC_PRIVATE);
         }
         plan.widenedFields().forEach(field -> field.access = widenAccess(field.access));
         plan.widenedMethods().forEach(method -> method.access = widenAccess(method.access));
@@ -284,9 +295,9 @@ public final class RelocationGenerator {
             }
             if (!MethodAnalyzer.isStatic(method) && method.localVariables != null) {
                 method.localVariables.stream()
-                    .filter(local -> local.index == 0)
-                    .findFirst()
-                    .ifPresent(local -> local.desc = Type.getObjectType(generatedTarget.name).getDescriptor());
+                        .filter(local -> local.index == 0)
+                        .findFirst()
+                        .ifPresent(local -> local.desc = Type.getObjectType(generatedTarget.name).getDescriptor());
             }
         }
 
@@ -301,7 +312,8 @@ public final class RelocationGenerator {
         boolean isStatic = context.isStatic();
         ClassNode generatedTarget = getGeneratedTarget(context, targetClass.name);
         FieldNode tracker = new FieldNode(Opcodes.ACC_PRIVATE | (isStatic ? Opcodes.ACC_STATIC : 0),
-            "adapter$cancelled$" + simpleName(context.classNode()) + "$" + handler.name, Type.BOOLEAN_TYPE.getDescriptor(), null, null);
+                "adapter$cancelled$" + simpleName(context.classNode()) + "$" + handler.name,
+                Type.BOOLEAN_TYPE.getDescriptor(), null, null);
         List<MethodNode> cancellers = new ArrayList<>();
         synchronized (generatedTarget) {
             String base = tracker.name;
@@ -310,7 +322,8 @@ public final class RelocationGenerator {
             }
             generatedTarget.fields.add(tracker);
             for (int i = 0; i < laterPieces.size(); i++) {
-                MethodNode canceller = generateCanceller(generatedTarget, tracker, handler, laterPieces.get(i), isStatic, i == laterPieces.size() - 1);
+                MethodNode canceller = generateCanceller(generatedTarget, tracker, handler, laterPieces.get(i),
+                        isStatic, i == laterPieces.size() - 1);
                 canceller.name = uniqueMethodName(generatedTarget, canceller.name);
                 generatedTarget.methods.add(canceller);
                 cancellers.add(canceller);
@@ -330,14 +343,17 @@ public final class RelocationGenerator {
                 set.add(new VarInsnNode(Opcodes.ALOAD, 0));
             }
             set.add(new InsnNode(Opcodes.ICONST_1));
-            set.add(new FieldInsnNode(isStatic ? Opcodes.PUTSTATIC : Opcodes.PUTFIELD, targetClass.name, tracker.name, tracker.desc));
+            set.add(new FieldInsnNode(isStatic ? Opcodes.PUTSTATIC : Opcodes.PUTFIELD, targetClass.name, tracker.name,
+                    tracker.desc));
             handler.instructions.insertBefore(call, set);
         }
     }
 
-    private static MethodNode generateCanceller(ClassNode generatedTarget, FieldNode tracker, MethodNode handler, MethodNode piece, boolean isStatic, boolean last) {
+    private static MethodNode generateCanceller(ClassNode generatedTarget, FieldNode tracker, MethodNode handler,
+            MethodNode piece, boolean isStatic, boolean last) {
         String desc = Type.getMethodDescriptor(Type.VOID_TYPE, TypeConstants.CI_TYPE);
-        MethodNode canceller = new MethodNode(Opcodes.ACC_PRIVATE | (isStatic ? Opcodes.ACC_STATIC : 0), handler.name + "$adapter$canceller$" + piece.name, desc, null, null);
+        MethodNode canceller = new MethodNode(Opcodes.ACC_PRIVATE | (isStatic ? Opcodes.ACC_STATIC : 0),
+                handler.name + "$adapter$canceller$" + piece.name, desc, null, null);
         AnnotationVisitor inject = canceller.visitAnnotation(MixinAnnotations.INJECT, true);
         AnnotationVisitor method = inject.visitArray("method");
         method.visit(null, piece.name + piece.desc);
@@ -404,7 +420,8 @@ public final class RelocationGenerator {
         return cls.name.substring(cls.name.lastIndexOf('/') + 1);
     }
 
-    private static void registerMoveRollback(MixinContext context, ClassNode generatedTarget, RelocationPlan.Move plan, List<MethodNode> moved) {
+    private static void registerMoveRollback(MixinContext context, ClassNode generatedTarget, RelocationPlan.Move plan,
+            List<MethodNode> moved) {
         ClassNode mixin = context.classNode();
         int[] fieldAccess = plan.widenedFields().stream().mapToInt(field -> field.access).toArray();
         int[] methodAccess = plan.widenedMethods().stream().mapToInt(method -> method.access).toArray();
@@ -430,18 +447,27 @@ public final class RelocationGenerator {
 
     private static ClassNode getGeneratedTarget(MixinContext context, String destinationClass) {
         PatchEnvironment environment = context.environment();
-        String parent = environment.dirtyClassLookup().getClass(destinationClass).map(cls -> cls.superName).orElse(null);
-        ClassNode generatedTarget = environment.classGenerator().getOrGenerateMixinClass(context.classNode(), destinationClass, parent);
+        String parent = environment.dirtyClassLookup().getClass(destinationClass).map(cls -> cls.superName)
+                .orElse(null);
+        ClassNode generatedTarget = environment.classGenerator().getOrGenerateMixinClass(context.classNode(),
+                destinationClass, parent);
         environment.refmapHolder().copyEntries(context.classNode().name, generatedTarget.name);
         return generatedTarget;
     }
 
-    private static void retargetLambdas(InvokeDynamicInsnNode indy, ClassNode mixin, List<MethodNode> lambdas, ClassNode generatedTarget) {
+    private static void retargetLambdas(InvokeDynamicInsnNode indy, ClassNode mixin, List<MethodNode> lambdas,
+            ClassNode generatedTarget) {
+        // ASM's MethodNode.accept shares the argument array with the rollback snapshot.
+        Object[] original = indy.bsmArgs;
         for (int i = 0; i < indy.bsmArgs.length; i++) {
             if (indy.bsmArgs[i] instanceof Handle handle && handle.getOwner().equals(mixin.name)
-                && lambdas.stream().anyMatch(lambda -> lambda.name.equals(handle.getName()) && lambda.desc.equals(handle.getDesc()))
-            ) {
-                indy.bsmArgs[i] = new Handle(handle.getTag(), generatedTarget.name, handle.getName(), handle.getDesc(), handle.isInterface());
+                    && lambdas.stream().anyMatch(
+                            lambda -> lambda.name.equals(handle.getName()) && lambda.desc.equals(handle.getDesc()))) {
+                if (indy.bsmArgs == original) {
+                    indy.bsmArgs = original.clone();
+                }
+                indy.bsmArgs[i] = new Handle(handle.getTag(), generatedTarget.name, handle.getName(), handle.getDesc(),
+                        handle.isInterface());
             }
         }
     }
@@ -456,7 +482,9 @@ public final class RelocationGenerator {
 
     private static void invokeHandler(GeneratorAdapter gen, MethodNode handler, ClassNode handlerOwner) {
         boolean isInterface = (handlerOwner.access & Opcodes.ACC_INTERFACE) != 0;
-        int opcode = MethodAnalyzer.isStatic(handler) ? Opcodes.INVOKESTATIC : isInterface ? Opcodes.INVOKEINTERFACE : Opcodes.INVOKEVIRTUAL;
+        int opcode = MethodAnalyzer.isStatic(handler)
+                ? Opcodes.INVOKESTATIC
+                : isInterface ? Opcodes.INVOKEINTERFACE : Opcodes.INVOKEVIRTUAL;
         gen.visitMethodInsn(opcode, handlerOwner.name, handler.name, handler.desc, isInterface);
     }
 
@@ -475,13 +503,16 @@ public final class RelocationGenerator {
 
     private static void copyParameterAnnotations(MethodNode handler, MethodNode mirror, List<ValueSource> sources) {
         int count = Type.getArgumentCount(mirror.desc);
-        mirror.visibleParameterAnnotations = copyParameterAnnotations(handler.visibleParameterAnnotations, sources, count);
-        mirror.invisibleParameterAnnotations = copyParameterAnnotations(handler.invisibleParameterAnnotations, sources, count);
+        mirror.visibleParameterAnnotations = copyParameterAnnotations(handler.visibleParameterAnnotations, sources,
+                count);
+        mirror.invisibleParameterAnnotations = copyParameterAnnotations(handler.invisibleParameterAnnotations, sources,
+                count);
     }
 
     @SuppressWarnings("unchecked")
     @Nullable
-    private static List<AnnotationNode>[] copyParameterAnnotations(@Nullable List<AnnotationNode>[] annotations, List<ValueSource> sources, int count) {
+    private static List<AnnotationNode>[] copyParameterAnnotations(@Nullable List<AnnotationNode>[] annotations,
+            List<ValueSource> sources, int count) {
         if (annotations == null) {
             return null;
         }
