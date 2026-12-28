@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -184,12 +185,16 @@ public final class DataFlow {
         }
 
         for (SourceValue value : operands(frame, call)) {
-            List<AbstractInsnNode> insns = new ArrayList<>();
+            Set<AbstractInsnNode> expression = new LinkedHashSet<>();
+            Set<AbstractInsnNode> visiting = new HashSet<>();
             for (AbstractInsnNode insn : value.insns) {
-                expandExpression(insns, insn);
-                insns.add(insn);
+                if (!expandExpression(insn, expression, visiting)) {
+                    // A loop-carried value cannot be replayed as a straight-line expression.
+                    expression.clear();
+                    break;
+                }
             }
-            args.add(insns);
+            args.add(List.copyOf(expression));
         }
         return args;
     }
@@ -324,19 +329,23 @@ public final class DataFlow {
         return this.frames;
     }
 
-    private void expandExpression(List<AbstractInsnNode> out, AbstractInsnNode insn) {
-        Frame<SourceValue> frame = frame(insn);
-        if (frame == null)
-            return;
-
-        for (SourceValue value : operands(frame, insn)) {
-            for (AbstractInsnNode sourceInsn : value.insns) {
-                if (!out.contains(sourceInsn)) {
-                    expandExpression(out, sourceInsn);
-                    out.add(sourceInsn);
+    private boolean expandExpression(AbstractInsnNode insn, Set<AbstractInsnNode> out, Set<AbstractInsnNode> visiting) {
+        if (out.contains(insn)) {
+            return true;
+        }
+        if (!visiting.add(insn)) {
+            return false;
+        }
+        for (SourceValue value : operands(insn)) {
+            for (AbstractInsnNode source : value.insns) {
+                if (!expandExpression(source, out, visiting)) {
+                    return false;
                 }
             }
         }
+        visiting.remove(insn);
+        out.add(insn);
+        return true;
     }
 
     private void unwrapImplicitCall(MethodInsnNode call, List<MethodInsnNode> out, Set<MethodInsnNode> seen) {
