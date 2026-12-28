@@ -75,7 +75,7 @@ public final class ReplacedConstantToExpression implements RewriteRule {
         }
 
         MethodAlignment alignment = MethodAlignment.align(clean, dirty);
-        AbstractInsnNode aligned = alignment.resolve(consumer);
+        AbstractInsnNode aligned = alignment.resolveUniqueConsumer(consumer);
         if (aligned == null || !InsnComparator.insnEqual(consumer, aligned)) {
             return null;
         }

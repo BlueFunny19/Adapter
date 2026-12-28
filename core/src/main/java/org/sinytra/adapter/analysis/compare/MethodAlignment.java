@@ -151,6 +151,50 @@ public final class MethodAlignment {
                 : null;
     }
 
+    /// Resolve a changed operand's consumer only when its identity survives independently of diff tie-breaking.
+    @Nullable
+    public AbstractInsnNode resolveUniqueConsumer(AbstractInsnNode consumer) {
+        Integer index = this.cleanIndices.get(consumer);
+        Pairing match = this.pairings.get(index);
+        if (match == null || !match.inOrder()) {
+            return null;
+        }
+
+        String key = this.cleanPrints[index].insn();
+        for (int direction = -1; direction <= 1; direction += 2) {
+            int limit = direction < 0 ? -1 : this.dirty.size();
+            for (int i = index + direction; i >= 0 && i < this.clean.size(); i += direction) {
+                // An unchanged call with distinct operands can separate two same-signature calls.
+                Pairing anchor = this.pairings.get(i);
+                if (anchor != null && anchor.inOrder() && anchor.confidence() == Confidence.EXACT
+                        && (this.clean.get(i) instanceof MethodInsnNode || this.clean.get(i) instanceof FieldInsnNode)
+                        && !this.cleanPrints[i].producers().contains("*")
+                        && unique(this.cleanPrints, i) && unique(this.dirtyPrints, anchor.dirty())) {
+                    limit = anchor.dirty();
+                    break;
+                }
+                if (key.equals(this.cleanPrints[i].insn())) {
+                    return null;
+                }
+            }
+            for (int i = match.dirty() + direction; i != limit; i += direction) {
+                if (key.equals(this.dirtyPrints[i].insn())) {
+                    return null;
+                }
+            }
+        }
+        return this.dirty.get(match.dirty());
+    }
+
+    private static boolean unique(Fingerprint[] prints, int index) {
+        for (int i = 0; i < prints.length; i++) {
+            if (i != index && prints[index].equals(prints[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public List<Hunk> findHunks() {
         List<Hunk> hunks = new ArrayList<>();
         int start = -1;
