@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "org.sinytra.adapter.patch.test.mc_26_3.guarded_super_mixin",
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

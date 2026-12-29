@@ -1,69 +1,48 @@
 plugins {
-    id("net.neoforged.gradleutils") version ("3.0.0")
+    base
+    alias(libs.plugins.spotless)
+    alias(libs.plugins.moddev) apply false
 }
 
-val versionMc = project.property("versionMc") as String
-
-gradleutils.version {
-    branches {
-        suffixBranch()
-        suffixExemptedBranches("26.1.x")
-    }
-}
-
-version = gradleutils.version.toString() + "+$versionMc"
-
-allprojects {
-    apply(plugin = "java-library")
-
+subprojects {
     group = "org.sinytra.adapter"
 
-    configure<BasePluginExtension> {
-        archivesName.set(project.name.lowercase())
-    }
-
-    configure<JavaPluginExtension> {
-        toolchain {
-            languageVersion.set(JavaLanguageVersion.of(21))
-        }
-        withSourcesJar()
-    }
+    apply(plugin = "com.diffplug.spotless")
 
     repositories {
         mavenCentral()
-        maven("https://maven.su5ed.dev/releases")
+        maven("https://libraries.minecraft.net")
         maven("https://maven.fabricmc.net")
     }
-    
-    dependencies {
-        "implementation"(platform("org.ow2.asm:asm-bom:9.8"))
-        "implementation"("org.ow2.asm:asm")
-        "implementation"("org.ow2.asm:asm-analysis")
-        "implementation"("org.ow2.asm:asm-commons")
-        "implementation"("org.ow2.asm:asm-tree")
-        "implementation"("org.ow2.asm:asm-util")
-    }
 
-    if (name != "test") {
-        apply(plugin = "maven-publish")
-
-        configure<PublishingExtension> {
-            publications {
-                create<MavenPublication>("mavenJava") {
-                    from(components["java"])
-                    artifactId = project.extensions.getByType<BasePluginExtension>().archivesName.get()
-                }
-            }
-            repositories {
-                maven {
-                    name = "Su5eD"
-                    url = uri("https://maven.su5ed.dev/releases")
-                    credentials {
-                        username = System.getenv("MAVEN_USER") ?: "not"
-                        password = System.getenv("MAVEN_PASSWORD") ?: "set"
-                    }
-                }
-            }
+    spotless {
+        ratchetFrom("04ba7879960435484bfafaf6fdbff4dfcb7fd395")
+        java {
+            target("src/**/*.java")
+            eclipse("4.35").configFile(rootProject.file("codeformat/eclipse.xml"))
+            importOrderFile(rootProject.file("codeformat/adapter.importorder"))
+            removeUnusedImports()
+            trimTrailingWhitespace()
+            endWithNewline()
         }
     }
+
+    plugins.withType<JavaPlugin> {
+        extensions.configure<JavaPluginExtension> {
+            toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+        }
+
+        tasks.withType<JavaCompile>().configureEach {
+            options.encoding = "UTF-8"
+        }
+
+        tasks.withType<Jar>().configureEach {
+            isPreserveFileTimestamps = false
+            isReproducibleFileOrder = true
+        }
+    }
+}
+
+tasks.check {
+    dependsOn(":core:check", ":test:check")
 }

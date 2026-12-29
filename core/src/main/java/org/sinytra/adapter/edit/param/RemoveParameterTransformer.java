@@ -1,15 +1,14 @@
 package org.sinytra.adapter.edit.param;
 
+import java.util.List;
+
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodNode;
+
 import org.sinytra.adapter.api.PatchResult;
-import org.sinytra.adapter.edit.LVTSnapshot;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.util.AdapterUtil;
-
-import java.util.List;
 
 public record RemoveParameterTransformer(int index, boolean invalidateUsage) implements ParameterTransformer {
     public RemoveParameterTransformer(int index) {
@@ -22,27 +21,31 @@ public record RemoveParameterTransformer(int index, boolean invalidateUsage) imp
     }
 
     @Override
-    public PatchResult apply(ClassNode classNode, MethodNode methodNode, MixinContext context, List<Type> parameters, int offset) {
+    public PatchResult apply(ClassNode classNode, MethodNode methodNode, MixinContext context, List<Type> parameters,
+            int offset) {
         final int target = this.index() + offset;
         if (target >= parameters.size()) {
             return PatchResult.PASS;
         }
-        final int lvtIndex = ParamTransformationUtil.getLVTIndex(parameters, !context.isStatic(), target);
+        int slot = ParamTransformationUtil.getLVTIndex(parameters, !context.isStatic(), target);
+        int width = parameters.get(target).getSize();
+        int end = slot + width;
 
-        LVTSnapshot.with(methodNode, () -> {
-            LocalVariableNode lvn = methodNode.localVariables.stream()
-                .filter(v -> v.index == lvtIndex)
-                .findFirst()
-                .orElse(null);
-            if (lvn != null) {
-                methodNode.localVariables.remove(lvn);
-                if (this.invalidateUsage) {
-                    AdapterUtil.replaceLVT(methodNode, idx -> idx == lvtIndex ? -1 : idx);
-                }
+        methodNode.localVariables.removeIf(local -> local.index >= slot && local.index < end);
+        methodNode.localVariables.forEach(local -> {
+            if (local.index >= end) {
+                local.index -= width;
             }
         });
+        // The descriptor determines the slot layout even if the handler has no debug entries.
+        AdapterUtil.replaceLVT(methodNode, index -> {
+            if (index >= end)
+                return index - width;
+            return this.invalidateUsage && index >= slot ? -1 : index;
+        });
 
-        ParamTransformationUtil.updateParameterAnnotationArrays(methodNode, parameters.size(), annotations -> annotations.remove(target));
+        ParamTransformationUtil.updateParameterAnnotationArrays(methodNode, parameters.size(),
+                annotations -> annotations.remove(target));
         parameters.remove(target);
 
         return PatchResult.COMPUTE_FRAMES;

@@ -1,9 +1,21 @@
 package org.sinytra.adapter.pipeline.processor.relocate;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.IntStream;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
-import org.objectweb.asm.tree.*;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.AnnotationNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
+
 import org.sinytra.adapter.analysis.injection.InjectionQuery;
 import org.sinytra.adapter.analysis.method.MethodAnalyzer;
 import org.sinytra.adapter.model.Relocation;
@@ -21,10 +33,6 @@ import org.sinytra.adapter.pipeline.Recipe;
 import org.sinytra.adapter.pipeline.ctx.MixinContext;
 import org.sinytra.adapter.util.AdapterUtil;
 import org.sinytra.adapter.util.MixinBridge;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.IntStream;
 
 public final class RelocationSolver {
     public sealed interface Result {
@@ -49,7 +57,8 @@ public final class RelocationSolver {
 
         Relocation relocation = dirty.getProperty(IntentKeys.RELOCATION).orElse(null);
         if (relocation == null) {
-            return new Result.Unbound("the handler uses its own class, and nothing at the new target holds its instance");
+            return new Result.Unbound(
+                    "the handler uses its own class, and nothing at the new target holds its instance");
         }
         TargetPair newTarget = recipe.getDirtyTarget();
         if (newTarget == null) {
@@ -68,7 +77,8 @@ public final class RelocationSolver {
             return new Result.Unbound("a @Local parameter selects nothing at the new target");
         }
 
-        List<ValueSource> forwarded = IntStream.range(0, params.size()).<ValueSource>mapToObj(ValueSource.Forwarded::new).toList();
+        List<ValueSource> forwarded = IntStream.range(0, params.size())
+                .<ValueSource>mapToObj(ValueSource.Forwarded::new).toList();
         if (context.isStatic()) {
             return new Result.Solved(new RelocationPlan.Mirror(handlerOwner, isStatic, null, forwarded, null));
         }
@@ -76,23 +86,29 @@ public final class RelocationSolver {
         if (receiver == null) {
             return new Result.Unbound("nothing at the new target holds the original instance");
         }
-        return new Result.Solved(new RelocationPlan.Mirror(handlerOwner, isStatic, receiver, forwarded, findGuard(context, dirty, relocation, handlerOwner)));
+        var guard = findGuard(context, dirty, relocation, handlerOwner);
+        if (guard != null && guard.via().call().name.equals("<init>")) {
+            return new Result.Unbound("the origin requires a constructor invocation that cannot be wrapped safely");
+        }
+        return new Result.Solved(new RelocationPlan.Mirror(handlerOwner, isStatic, receiver, forwarded, guard));
     }
 
     /// {@return a guard that limits the mirror to calls from the original method, or null if it can't be limited}
     /// Several original methods may now reach the new target, and the handler only ran for one of them.
     @Nullable
-    private static RelocationPlan.Guard findGuard(MixinContext context, Configuration dirty, Relocation relocation, ClassNode handlerOwner) {
+    private static RelocationPlan.Guard findGuard(MixinContext context, Configuration dirty, Relocation relocation,
+            ClassNode handlerOwner) {
         Relocation.OriginCall via = relocation instanceof Relocation.ReceivesOrigin receives ? receives.via() : null;
         if (via == null) {
             return null;
         }
         ClassNode origin = via.method().classNode();
         boolean reachable = handlerOwner.name.equals(origin.name)
-            || context.environment().inheritanceHandler(context.dirtyLookup()).isClassInherited(handlerOwner.name, origin.name);
-        if (!reachable || (origin.access & Opcodes.ACC_INTERFACE) != 0 || MethodAnalyzer.isStatic(via.method().methodNode())
-            || !via.method().methodNode().instructions.contains(via.call())
-        ) {
+                || context.environment().inheritanceHandler(context.dirtyLookup()).isClassInherited(handlerOwner.name,
+                        origin.name);
+        if (!reachable || (origin.access & Opcodes.ACC_INTERFACE) != 0
+                || MethodAnalyzer.isStatic(via.method().methodNode())
+                || !via.method().methodNode().instructions.contains(via.call())) {
             return null;
         }
         RelocationPlan.Passthrough passthrough = context.getMixinType().passthrough(context, dirty);
@@ -105,14 +121,15 @@ public final class RelocationSolver {
         MethodNode handler = context.methodNode();
         TargetPair cleanTarget = recipe.getCleanTarget();
         String origin = cleanTarget != null ? cleanTarget.classNode().name : destination;
-        boolean inherited = context.environment().inheritanceHandler(context.dirtyLookup()).isClassInherited(destination, origin);
+        boolean inherited = context.environment().inheritanceHandler(context.dirtyLookup())
+                .isClassInherited(destination, origin);
         TargetPair newTarget = recipe.getDirtyTarget();
         boolean staticTarget = newTarget != null && MethodAnalyzer.isStatic(newTarget.methodNode());
 
         List<MethodNode> lambdas = MethodAnalyzer.findOwnIndyHandles(mixin, handler).stream()
-            .filter(lambda -> lambda.handle().getName().startsWith(MethodAnalyzer.LAMBDA_PREFIX + handler.name))
-            .map(MethodAnalyzer.IndyHandle::method)
-            .toList();
+                .filter(lambda -> lambda.handle().getName().startsWith(MethodAnalyzer.LAMBDA_PREFIX + handler.name))
+                .map(MethodAnalyzer.IndyHandle::method)
+                .toList();
         List<MethodNode> moved = new ArrayList<>(lambdas);
         moved.addFirst(handler);
 
@@ -121,12 +138,15 @@ public final class RelocationSolver {
         for (MethodNode method : moved) {
             boolean ownInstance = (!inherited || staticTarget) && !MethodAnalyzer.isStatic(method);
             for (AbstractInsnNode insn : method.instructions) {
-                // The moved method's instance becomes the destination's, which isn't the origin class's, or none at a static target
-                if (ownInstance && insn instanceof VarInsnNode varInsn && varInsn.getOpcode() == Opcodes.ALOAD && varInsn.var == 0) {
+                // The moved method's instance becomes the destination's, which isn't the origin class's, or none at a
+                // static target
+                if (ownInstance && insn instanceof VarInsnNode varInsn && varInsn.getOpcode() == Opcodes.ALOAD
+                        && varInsn.var == 0) {
                     return null;
                 }
                 if (insn instanceof FieldInsnNode fieldInsn && fieldInsn.owner.equals(mixin.name)) {
-                    FieldNode field = AdapterUtil.findOne(mixin.fields, f -> f.name.equals(fieldInsn.name)).orElse(null);
+                    FieldNode field = AdapterUtil.findOne(mixin.fields, f -> f.name.equals(fieldInsn.name))
+                            .orElse(null);
                     if (field == null || !isAvailable(field.visibleAnnotations, inherited)) {
                         return null;
                     }
@@ -153,7 +173,8 @@ public final class RelocationSolver {
         }
     }
 
-    private static boolean selectsLocals(MixinContext context, Configuration dirty, TargetPair newTarget, List<Parameter> params) {
+    private static boolean selectsLocals(MixinContext context, Configuration dirty, TargetPair newTarget,
+            List<Parameter> params) {
         if (params.stream().noneMatch(Parameter::isLocal)) {
             return true;
         }
@@ -162,10 +183,12 @@ public final class RelocationSolver {
         if (insn == null) {
             return false;
         }
-        MixinBridge.Session session = MixinBridge.session(context.classNode().name, context.methodNode(), newTarget.classNode(), newTarget.methodNode(), context.environment());
+        MixinBridge.Session session = MixinBridge.session(context.classNode().name, context.methodNode(),
+                newTarget.classNode(), newTarget.methodNode(), context.environment());
         for (Parameter param : params) {
             for (Annotation annotation : param.annotations()) {
-                if (annotation.getDesc().equals(MixinAnnotations.LOCAL) && session.findLocal(annotation.toAnnotationNode(), param.type(), insn) == -1) {
+                if (annotation.getDesc().equals(MixinAnnotations.LOCAL)
+                        && session.findLocal(annotation.toAnnotationNode(), param.type(), insn) == -1) {
                     return false;
                 }
             }

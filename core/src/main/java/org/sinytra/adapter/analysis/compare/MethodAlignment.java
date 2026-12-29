@@ -1,28 +1,51 @@
 package org.sinytra.adapter.analysis.compare;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.IntFunction;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Handle;
-import org.objectweb.asm.tree.*;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FrameNode;
+import org.objectweb.asm.tree.IincInsnNode;
+import org.objectweb.asm.tree.IntInsnNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
+import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.LineNumberNode;
+import org.objectweb.asm.tree.LookupSwitchInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.MultiANewArrayInsnNode;
+import org.objectweb.asm.tree.TableSwitchInsnNode;
+import org.objectweb.asm.tree.TypeInsnNode;
+import org.objectweb.asm.tree.VarInsnNode;
 import org.objectweb.asm.tree.analysis.SourceValue;
+
 import org.sinytra.adapter.analysis.flow.DataFlow;
 import org.sinytra.adapter.util.OpcodeUtil;
-
-import java.util.*;
-import java.util.function.IntFunction;
 
 public final class MethodAlignment {
     private static final int MAX_LCS_CELLS = 250000;
 
     public enum Confidence {
-        EXACT,
-        FINGERPRINT,
-        POSITIONAL
+        EXACT, FINGERPRINT, POSITIONAL
     }
 
     public record Match(AbstractInsnNode dirty, Confidence confidence) {
     }
 
-    public record Hunk(List<AbstractInsnNode> dirtyInsns, @Nullable AbstractInsnNode cleanBefore, @Nullable AbstractInsnNode cleanAfter) {
+    public record Hunk(List<AbstractInsnNode> dirtyInsns, @Nullable AbstractInsnNode cleanBefore,
+            @Nullable AbstractInsnNode cleanAfter) {
     }
 
     private record Fingerprint(String insn, List<String> producers) {
@@ -33,27 +56,33 @@ public final class MethodAlignment {
 
     private final List<AbstractInsnNode> clean;
     private final List<AbstractInsnNode> dirty;
+    private final DataFlow dirtyFlow;
     private final Map<AbstractInsnNode, Integer> cleanIndices = new HashMap<>();
     private final Fingerprint[] cleanPrints;
     private final Fingerprint[] dirtyPrints;
     private final Map<Integer, Pairing> pairings = new HashMap<>();
     private final Map<Integer, Integer> reverse = new HashMap<>();
 
-    private MethodAlignment(MethodNode cleanMethod, MethodNode dirtyMethod) {
-        this.clean = realInsns(cleanMethod);
-        this.dirty = realInsns(dirtyMethod);
+    private MethodAlignment(DataFlow cleanFlow, DataFlow dirtyFlow, boolean preserveLocalSlots) {
+        this.clean = realInsns(cleanFlow.method());
+        this.dirty = realInsns(dirtyFlow.method());
+        this.dirtyFlow = dirtyFlow;
         for (int i = 0; i < this.clean.size(); i++) {
             this.cleanIndices.put(this.clean.get(i), i);
         }
-        this.cleanPrints = fingerprints(cleanMethod, this.clean);
-        this.dirtyPrints = fingerprints(dirtyMethod, this.dirty);
+        this.cleanPrints = fingerprints(cleanFlow, this.clean, preserveLocalSlots);
+        this.dirtyPrints = fingerprints(dirtyFlow, this.dirty, preserveLocalSlots);
+        alignInOrder();
+        alignMoved();
     }
 
     public static MethodAlignment align(MethodNode cleanMethod, MethodNode dirtyMethod) {
-        MethodAlignment alignment = new MethodAlignment(cleanMethod, dirtyMethod);
-        alignment.alignInOrder();
-        alignment.alignMoved();
-        return alignment;
+        return new MethodAlignment(DataFlow.of(cleanMethod), DataFlow.of(dirtyMethod), false);
+    }
+
+    // Unlike local relocation, a constant rewrite must not pair a store with a different slot.
+    public static MethodAlignment alignConsumers(DataFlow cleanFlow, DataFlow dirtyFlow) {
+        return new MethodAlignment(cleanFlow, dirtyFlow, true);
     }
 
     public double similarity() {
@@ -126,7 +155,131 @@ public final class MethodAlignment {
     @Nullable
     public AbstractInsnNode resolve(AbstractInsnNode cleanInsn) {
         List<Match> matches = find(cleanInsn);
-        return matches.size() == 1 && matches.getFirst().confidence() != Confidence.POSITIONAL ? matches.getFirst().dirty() : null;
+        return matches.size() == 1 && matches.getFirst().confidence() != Confidence.POSITIONAL
+                ? matches.getFirst().dirty()
+                : null;
+    }
+
+    public boolean isInOrderMatch(AbstractInsnNode cleanInsn, AbstractInsnNode dirtyInsn) {
+        Pairing match = this.pairings.get(this.cleanIndices.get(cleanInsn));
+        return match != null && match.inOrder() && this.dirty.get(match.dirty()) == dirtyInsn
+                && InsnComparator.insnEqual(cleanInsn, dirtyInsn);
+    }
+
+    /// Resolve a changed operand's consumer only when its identity survives independently of diff tie-breaking.
+    @Nullable
+    public AbstractInsnNode resolveUniqueConsumer(AbstractInsnNode consumer) {
+        Integer index = this.cleanIndices.get(consumer);
+        Pairing match = this.pairings.get(index);
+        if (match == null || !match.inOrder()) {
+            return null;
+        }
+        AbstractInsnNode candidate = this.dirty.get(match.dirty());
+        if (!InsnComparator.insnEqual(consumer, candidate)) {
+            return null;
+        }
+        if (consumer instanceof JumpInsnNode jump && candidate instanceof JumpInsnNode changed
+                && (!sameSuccessor(jump.label, changed.label)
+                        || !sameFallthrough(jump.getNext(), changed.getNext(), match.dirty() + 1))) {
+            return null;
+        }
+        if (consumer instanceof TableSwitchInsnNode select && candidate instanceof TableSwitchInsnNode changed
+                && !sameSwitchTargets(select.dflt, select.labels, changed.dflt, changed.labels)) {
+            return null;
+        }
+        if (consumer instanceof LookupSwitchInsnNode select && candidate instanceof LookupSwitchInsnNode changed
+                && !sameSwitchTargets(select.dflt, select.labels, changed.dflt, changed.labels)) {
+            return null;
+        }
+        for (int direction = -1; direction <= 1; direction += 2) {
+            int limit = direction < 0 ? -1 : this.dirty.size();
+            for (int i = index + direction; i >= 0 && i < this.clean.size(); i += direction) {
+                // An unchanged call with distinct operands can separate two same-signature calls.
+                Pairing anchor = this.pairings.get(i);
+                if (anchor != null && anchor.inOrder() && anchor.confidence() == Confidence.EXACT
+                        && (this.clean.get(i) instanceof MethodInsnNode || this.clean.get(i) instanceof FieldInsnNode)
+                        && !this.cleanPrints[i].producers().contains("*")
+                        && unique(this.cleanPrints, i) && unique(this.dirtyPrints, anchor.dirty())) {
+                    limit = anchor.dirty();
+                    break;
+                }
+                if (InsnComparator.insnEqual(consumer, this.clean.get(i))) {
+                    return null;
+                }
+            }
+            for (int i = match.dirty() + direction; i != limit; i += direction) {
+                if (InsnComparator.insnEqual(consumer, this.dirty.get(i))) {
+                    return null;
+                }
+            }
+        }
+        return candidate;
+    }
+
+    private boolean sameSuccessor(AbstractInsnNode cleanStart, AbstractInsnNode dirtyStart) {
+        for (int hops = 0;; hops++) {
+            AbstractInsnNode from = firstRealInsn(cleanStart);
+            AbstractInsnNode to = firstRealInsn(dirtyStart);
+            if (!isInOrderMatch(from, to)) {
+                return false;
+            }
+            // A chain this long has already revisited a matched jump, proving the same cycle.
+            if (!(from instanceof JumpInsnNode jump) || jump.getOpcode() != Opcodes.GOTO
+                    || hops == this.clean.size()) {
+                return true;
+            }
+            cleanStart = jump.label;
+            dirtyStart = ((JumpInsnNode) to).label;
+        }
+    }
+
+    private boolean sameFallthrough(AbstractInsnNode cleanStart, AbstractInsnNode dirtyStart, int dirtyIndex) {
+        if (sameSuccessor(cleanStart, dirtyStart)) {
+            return true;
+        }
+
+        Integer index = indexOf(cleanStart);
+        Pairing match = this.pairings.get(index);
+        if (match == null || !match.inOrder() || match.dirty() <= dirtyIndex) {
+            return false;
+        }
+        // Only skip unmatched insertions before the original successor, never advance into another block.
+        for (AbstractInsnNode insn = dirtyStart; insn != null; insn = insn.getNext()) {
+            if (insn instanceof LabelNode label && this.dirtyFlow.isBranchTarget(label)) {
+                return false;
+            }
+            if (!isPseudo(insn)) {
+                if (dirtyIndex == match.dirty()) {
+                    return sameSuccessor(this.clean.get(index), insn);
+                }
+                if (this.reverse.containsKey(dirtyIndex++) || DataFlow.endsBasicBlock(insn)) {
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean sameSwitchTargets(LabelNode cleanDefault, List<LabelNode> cleanLabels, LabelNode dirtyDefault,
+            List<LabelNode> dirtyLabels) {
+        if (!sameSuccessor(cleanDefault, dirtyDefault)) {
+            return false;
+        }
+        for (int i = 0; i < cleanLabels.size(); i++) {
+            if (!sameSuccessor(cleanLabels.get(i), dirtyLabels.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean unique(Fingerprint[] prints, int index) {
+        for (int i = 0; i < prints.length; i++) {
+            if (i != index && prints[index].equals(prints[i])) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public List<Hunk> findHunks() {
@@ -137,7 +290,8 @@ public final class MethodAlignment {
             if (unmatched && start == -1) {
                 start = i;
             } else if (!unmatched && start != -1) {
-                hunks.add(new Hunk(List.copyOf(this.dirty.subList(start, i)), cleanPartner(start - 1), cleanPartner(i)));
+                hunks.add(
+                        new Hunk(List.copyOf(this.dirty.subList(start, i)), cleanPartner(start - 1), cleanPartner(i)));
                 start = -1;
             }
         }
@@ -152,15 +306,20 @@ public final class MethodAlignment {
 
     @Nullable
     private Integer indexOf(AbstractInsnNode insn) {
-        AbstractInsnNode current = insn;
-        while (current != null && isPseudo(current)) {
-            current = current.getNext();
+        return this.cleanIndices.get(firstRealInsn(insn));
+    }
+
+    @Nullable
+    private static AbstractInsnNode firstRealInsn(@Nullable AbstractInsnNode insn) {
+        while (insn != null && isPseudo(insn)) {
+            insn = insn.getNext();
         }
-        return current != null ? this.cleanIndices.get(current) : null;
+        return insn;
     }
 
     private void alignInOrder() {
-        diff(0, this.clean.size(), 0, this.dirty.size(), i -> this.cleanPrints[i], i -> this.dirtyPrints[i], Confidence.EXACT);
+        diff(0, this.clean.size(), 0, this.dirty.size(), i -> this.cleanPrints[i], i -> this.dirtyPrints[i],
+                Confidence.EXACT);
 
         List<Integer> matched = new ArrayList<>(this.pairings.keySet());
         Collections.sort(matched);
@@ -168,11 +327,13 @@ public final class MethodAlignment {
         int prevDirty = -1;
         for (int cleanIndex : matched) {
             int dirtyIndex = this.pairings.get(cleanIndex).dirty();
-            diff(prevClean + 1, cleanIndex, prevDirty + 1, dirtyIndex, i -> this.cleanPrints[i].insn(), i -> this.dirtyPrints[i].insn(), Confidence.FINGERPRINT);
+            diff(prevClean + 1, cleanIndex, prevDirty + 1, dirtyIndex, i -> this.cleanPrints[i].insn(),
+                    i -> this.dirtyPrints[i].insn(), Confidence.FINGERPRINT);
             prevClean = cleanIndex;
             prevDirty = dirtyIndex;
         }
-        diff(prevClean + 1, this.clean.size(), prevDirty + 1, this.dirty.size(), i -> this.cleanPrints[i].insn(), i -> this.dirtyPrints[i].insn(), Confidence.FINGERPRINT);
+        diff(prevClean + 1, this.clean.size(), prevDirty + 1, this.dirty.size(), i -> this.cleanPrints[i].insn(),
+                i -> this.dirtyPrints[i].insn(), Confidence.FINGERPRINT);
     }
 
     private void alignMoved() {
@@ -196,11 +357,14 @@ public final class MethodAlignment {
         });
     }
 
-    private void diff(int cleanFrom, int cleanTo, int dirtyFrom, int dirtyTo, IntFunction<Object> cleanKey, IntFunction<Object> dirtyKey, Confidence confidence) {
-        while (cleanFrom < cleanTo && dirtyFrom < dirtyTo && cleanKey.apply(cleanFrom).equals(dirtyKey.apply(dirtyFrom))) {
+    private void diff(int cleanFrom, int cleanTo, int dirtyFrom, int dirtyTo, IntFunction<Object> cleanKey,
+            IntFunction<Object> dirtyKey, Confidence confidence) {
+        while (cleanFrom < cleanTo && dirtyFrom < dirtyTo
+                && cleanKey.apply(cleanFrom).equals(dirtyKey.apply(dirtyFrom))) {
             pair(cleanFrom++, dirtyFrom++, confidence, true);
         }
-        while (cleanFrom < cleanTo && dirtyFrom < dirtyTo && cleanKey.apply(cleanTo - 1).equals(dirtyKey.apply(dirtyTo - 1))) {
+        while (cleanFrom < cleanTo && dirtyFrom < dirtyTo
+                && cleanKey.apply(cleanTo - 1).equals(dirtyKey.apply(dirtyTo - 1))) {
             pair(--cleanTo, --dirtyTo, confidence, true);
         }
         if (cleanFrom >= cleanTo || dirtyFrom >= dirtyTo) {
@@ -244,7 +408,8 @@ public final class MethodAlignment {
         diff(prevClean + 1, cleanTo, prevDirty + 1, dirtyTo, cleanKey, dirtyKey, confidence);
     }
 
-    private void lcs(int cleanFrom, int cleanTo, int dirtyFrom, int dirtyTo, IntFunction<Object> cleanKey, IntFunction<Object> dirtyKey, Confidence confidence) {
+    private void lcs(int cleanFrom, int cleanTo, int dirtyFrom, int dirtyTo, IntFunction<Object> cleanKey,
+            IntFunction<Object> dirtyKey, Confidence confidence) {
         int n = cleanTo - cleanFrom;
         int m = dirtyTo - dirtyFrom;
         if ((long) n * m > MAX_LCS_CELLS) {
@@ -254,8 +419,8 @@ public final class MethodAlignment {
         for (int i = n - 1; i >= 0; i--) {
             for (int j = m - 1; j >= 0; j--) {
                 table[i][j] = cleanKey.apply(cleanFrom + i).equals(dirtyKey.apply(dirtyFrom + j))
-                    ? table[i + 1][j + 1] + 1
-                    : Math.max(table[i + 1][j], table[i][j + 1]);
+                        ? table[i + 1][j + 1] + 1
+                        : Math.max(table[i + 1][j], table[i][j + 1]);
             }
         }
         int i = 0;
@@ -281,12 +446,15 @@ public final class MethodAlignment {
             int hi = length;
             while (lo < hi) {
                 int mid = (lo + hi) >>> 1;
-                if (pairs.get(tails[mid])[1] < value) lo = mid + 1;
-                else hi = mid;
+                if (pairs.get(tails[mid])[1] < value)
+                    lo = mid + 1;
+                else
+                    hi = mid;
             }
             previous[i] = lo > 0 ? tails[lo - 1] : -1;
             tails[lo] = i;
-            if (lo == length) length++;
+            if (lo == length)
+                length++;
         }
         List<int[]> result = new ArrayList<>();
         for (int i = length > 0 ? tails[length - 1] : -1; i != -1; i = previous[i]) {
@@ -299,8 +467,10 @@ public final class MethodAlignment {
         if (this.pairings.containsKey(cleanIndex) || this.reverse.containsKey(dirtyIndex)) {
             return;
         }
-        Confidence actual = confidence == Confidence.FINGERPRINT && inOrder && this.cleanPrints[cleanIndex].equals(this.dirtyPrints[dirtyIndex])
-            ? Confidence.EXACT : confidence;
+        Confidence actual = confidence == Confidence.FINGERPRINT && inOrder
+                && this.cleanPrints[cleanIndex].equals(this.dirtyPrints[dirtyIndex])
+                        ? Confidence.EXACT
+                        : confidence;
         this.pairings.put(cleanIndex, new Pairing(dirtyIndex, actual, inOrder));
         this.reverse.put(dirtyIndex, cleanIndex);
     }
@@ -319,8 +489,7 @@ public final class MethodAlignment {
         return insn instanceof LabelNode || insn instanceof LineNumberNode || insn instanceof FrameNode;
     }
 
-    private static Fingerprint[] fingerprints(MethodNode method, List<AbstractInsnNode> insns) {
-        DataFlow flow = DataFlow.of(method);
+    private static Fingerprint[] fingerprints(DataFlow flow, List<AbstractInsnNode> insns, boolean preserveLocalSlots) {
         Fingerprint[] prints = new Fingerprint[insns.size()];
         boolean analyzable = true;
         for (int i = 0; i < insns.size(); i++) {
@@ -328,35 +497,40 @@ public final class MethodAlignment {
             List<String> producers = List.of();
             if (analyzable) {
                 try {
-                    producers = flow.operands(insn).stream().map(MethodAlignment::describeProducers).toList();
+                    producers = flow.operands(insn).stream()
+                            .map(value -> describeProducers(value, preserveLocalSlots))
+                            .toList();
                 } catch (RuntimeException e) {
                     analyzable = false;
                 }
             }
-            prints[i] = new Fingerprint(describe(insn), producers);
+            prints[i] = new Fingerprint(describe(insn, preserveLocalSlots), producers);
         }
         return prints;
     }
 
-    private static String describeProducers(SourceValue value) {
-        return value.insns.size() == 1 ? describe(value.insns.iterator().next()) : "*";
+    private static String describeProducers(SourceValue value, boolean preserveLocalSlots) {
+        return value.insns.size() == 1 ? describe(value.insns.iterator().next(), preserveLocalSlots) : "*";
     }
 
-    private static String describe(AbstractInsnNode insn) {
+    private static String describe(AbstractInsnNode insn, boolean preserveLocalSlots) {
         int op = insn.getOpcode();
         return switch (insn) {
+            case VarInsnNode n when preserveLocalSlots -> op + " " + n.var;
             case MethodInsnNode m -> op + " " + m.owner + "." + m.name + m.desc;
             case FieldInsnNode f -> op + " " + f.owner + "." + f.name + ":" + f.desc;
             case TypeInsnNode t -> op + " " + t.desc;
             case LdcInsnNode l -> "LDC " + l.cst.getClass().getSimpleName() + " " + l.cst;
             case IntInsnNode n -> op + " " + n.operand;
+            case IincInsnNode n when preserveLocalSlots -> "IINC " + n.var + " " + n.incr;
             case IincInsnNode n -> "IINC " + n.incr;
             case MultiANewArrayInsnNode n -> op + " " + n.desc + " " + n.dims;
             case TableSwitchInsnNode n -> op + " " + n.min + ".." + n.max;
             case LookupSwitchInsnNode n -> op + " " + n.keys;
-            case InvokeDynamicInsnNode n -> op + " " + n.name + n.desc + " " + n.bsm.getName() + " " + Arrays.stream(n.bsmArgs)
-                .map(arg -> arg instanceof Handle handle ? handle.getDesc() : String.valueOf(arg))
-                .toList();
+            case InvokeDynamicInsnNode n -> op + " " + n.name + n.desc + " " + n.bsm.getName() + " "
+                    + Arrays.stream(n.bsmArgs)
+                            .map(arg -> arg instanceof Handle handle ? handle.getDesc() : String.valueOf(arg))
+                            .toList();
             default -> String.valueOf(op);
         };
     }

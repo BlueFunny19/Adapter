@@ -1,53 +1,85 @@
 package org.sinytra.adapter.analysis.flow;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
+
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
-import org.objectweb.asm.tree.*;
-import org.objectweb.asm.tree.analysis.*;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
+import org.objectweb.asm.tree.LookupSwitchInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.MultiANewArrayInsnNode;
+import org.objectweb.asm.tree.TableSwitchInsnNode;
+import org.objectweb.asm.tree.analysis.Analyzer;
+import org.objectweb.asm.tree.analysis.Frame;
+import org.objectweb.asm.tree.analysis.Interpreter;
+import org.objectweb.asm.tree.analysis.SourceInterpreter;
+import org.objectweb.asm.tree.analysis.SourceValue;
+import org.objectweb.asm.tree.analysis.Value;
+
 import org.sinytra.adapter.analysis.method.MethodAnalyzer;
 import org.sinytra.adapter.model.MethodQualifier;
 import org.sinytra.adapter.model.TargetPair;
 import org.sinytra.adapter.util.AdapterUtil;
 import org.sinytra.adapter.util.OpcodeUtil;
 
-import java.util.*;
-import java.util.function.BiConsumer;
-
 public final class DataFlow {
     public enum Producers {
-        /// Instructions that loaded the value, including DUP and SWAP
+        /** Instructions that loaded the value, including DUP and SWAP. */
         LOADER,
-        /// Instructions that actually computed the value
+        /** Instructions that actually computed the value. */
         COMPUTER
     }
 
     public enum ImplicitCalls {
-        /// No changes
+        /** No changes. */
         KEEP,
-        /// Unwrap the inner arguments of boxing and unboxing calls
+        /** Unwrap the inner arguments of boxing and unboxing calls. */
         UNWRAP
     }
 
     private static final Set<String> BOXED_TYPES = Set.of(
-        "java/lang/Boolean", "java/lang/Byte", "java/lang/Character", "java/lang/Short",
-        "java/lang/Integer", "java/lang/Float", "java/lang/Long", "java/lang/Double"
-    );
+            "java/lang/Boolean", "java/lang/Byte", "java/lang/Character", "java/lang/Short",
+            "java/lang/Integer", "java/lang/Float", "java/lang/Long", "java/lang/Double");
     private static final Set<String> UNBOXING_METHODS = Set.of(
-        "booleanValue", "byteValue", "charValue", "shortValue", "intValue", "floatValue", "longValue", "doubleValue"
-    );
+            "booleanValue", "byteValue", "charValue", "shortValue", "intValue", "floatValue", "longValue",
+            "doubleValue");
 
     private final MethodNode method;
     @Nullable
     private final ClassNode owner;
     private final Producers producers;
     @Nullable
+    private final SourceInterpreter sourceInterpreter;
+    @Nullable
     private Frame<SourceValue>[] frames;
+    @Nullable
+    private Set<LabelNode> branchTargets;
 
     private DataFlow(MethodNode method, @Nullable ClassNode owner, Producers producers) {
+        this(method, owner, producers, null);
+    }
+
+    private DataFlow(MethodNode method, @Nullable ClassNode owner, Producers producers,
+            @Nullable SourceInterpreter sourceInterpreter) {
         this.method = method;
         this.owner = owner;
         this.producers = producers;
+        this.sourceInterpreter = sourceInterpreter;
     }
 
     public static DataFlow of(MethodNode method) {
@@ -56,6 +88,10 @@ public final class DataFlow {
 
     public static DataFlow of(MethodNode method, Producers producers) {
         return new DataFlow(method, null, producers);
+    }
+
+    public static DataFlow withSourceInterpreter(MethodNode method, SourceInterpreter interpreter) {
+        return new DataFlow(method, null, Producers.LOADER, interpreter);
     }
 
     public static DataFlow of(TargetPair target) {
@@ -86,6 +122,37 @@ public final class DataFlow {
     public List<SourceValue> operands(AbstractInsnNode insn) {
         Frame<SourceValue> frame = frame(insn);
         return frame != null ? operands(frame, insn) : List.of();
+    }
+
+    public boolean isBranchTarget(LabelNode label) {
+        if (this.branchTargets == null) {
+            Set<LabelNode> targets = new HashSet<>();
+            for (AbstractInsnNode insn : this.method.instructions) {
+                switch (insn) {
+                    case JumpInsnNode jump -> targets.add(jump.label);
+                    case TableSwitchInsnNode select -> {
+                        targets.add(select.dflt);
+                        targets.addAll(select.labels);
+                    }
+                    case LookupSwitchInsnNode select -> {
+                        targets.add(select.dflt);
+                        targets.addAll(select.labels);
+                    }
+                    default -> {
+                    }
+                }
+            }
+            this.method.tryCatchBlocks.forEach(block -> targets.add(block.handler));
+            this.branchTargets = targets;
+        }
+        return this.branchTargets.contains(label);
+    }
+
+    public static boolean endsBasicBlock(AbstractInsnNode insn) {
+        int opcode = insn.getOpcode();
+        return insn instanceof JumpInsnNode || insn instanceof TableSwitchInsnNode
+                || insn instanceof LookupSwitchInsnNode
+                || OpcodeUtil.isReturnOpcode(opcode) || opcode == Opcodes.ATHROW || opcode == Opcodes.RET;
     }
 
     public List<AbstractInsnNode> findReturns() {
@@ -167,12 +234,16 @@ public final class DataFlow {
         }
 
         for (SourceValue value : operands(frame, call)) {
-            List<AbstractInsnNode> insns = new ArrayList<>();
+            Set<AbstractInsnNode> expression = new LinkedHashSet<>();
+            Set<AbstractInsnNode> visiting = new HashSet<>();
             for (AbstractInsnNode insn : value.insns) {
-                expandExpression(insns, insn);
-                insns.add(insn);
+                if (!expandExpression(insn, expression, visiting)) {
+                    // A loop-carried value cannot be replayed as a straight-line expression.
+                    expression.clear();
+                    break;
+                }
             }
-            args.add(insns);
+            args.add(List.copyOf(expression));
         }
         return args;
     }
@@ -250,9 +321,11 @@ public final class DataFlow {
 
             if (insn.getOpcode() == Opcodes.AASTORE) {
                 Frame<SourceValue> frame = frames[i];
-                if (frame == null) continue;
+                if (frame == null)
+                    continue;
 
-                if (frame.getStackSize() < 3) continue;
+                if (frame.getStackSize() < 3)
+                    continue;
                 SourceValue arrayRefSource = frame.getStack(frame.getStackSize() - 3);
 
                 if (arrayRefSource.insns.contains(newArrayInsn)) {
@@ -278,7 +351,8 @@ public final class DataFlow {
                 AbstractInsnNode ptr = currentStart;
                 while (ptr != null) {
                     currentGroup.add(ptr);
-                    if (ptr == endNode) break;
+                    if (ptr == endNode)
+                        break;
                     ptr = ptr.getNext();
                 }
                 currentStart = endNode.getNext();
@@ -292,7 +366,11 @@ public final class DataFlow {
 
     private Frame<SourceValue>[] frames() {
         if (this.frames == null) {
-            Interpreter<SourceValue> interpreter = this.producers == Producers.COMPUTER ? new AdvancedSourceInterpreter(true) : new SourceInterpreter();
+            Interpreter<SourceValue> interpreter = this.sourceInterpreter != null
+                    ? this.sourceInterpreter
+                    : this.producers == Producers.COMPUTER
+                            ? new AdvancedSourceInterpreter(true)
+                            : new SourceInterpreter();
             try {
                 this.frames = new Analyzer<>(interpreter).analyze(Object.class.getName(), this.method);
             } catch (Exception e) {
@@ -302,22 +380,28 @@ public final class DataFlow {
         return this.frames;
     }
 
-    private void expandExpression(List<AbstractInsnNode> out, AbstractInsnNode insn) {
-        Frame<SourceValue> frame = frame(insn);
-        if (frame == null) return;
-
-        for (SourceValue value : operands(frame, insn)) {
-            for (AbstractInsnNode sourceInsn : value.insns) {
-                if (!out.contains(sourceInsn)) {
-                    expandExpression(out, sourceInsn);
-                    out.add(sourceInsn);
+    private boolean expandExpression(AbstractInsnNode insn, Set<AbstractInsnNode> out, Set<AbstractInsnNode> visiting) {
+        if (out.contains(insn)) {
+            return true;
+        }
+        if (!visiting.add(insn)) {
+            return false;
+        }
+        for (SourceValue value : operands(insn)) {
+            for (AbstractInsnNode source : value.insns) {
+                if (!expandExpression(source, out, visiting)) {
+                    return false;
                 }
             }
         }
+        visiting.remove(insn);
+        out.add(insn);
+        return true;
     }
 
     private void unwrapImplicitCall(MethodInsnNode call, List<MethodInsnNode> out, Set<MethodInsnNode> seen) {
-        if (!seen.add(call)) return;
+        if (!seen.add(call))
+            return;
 
         Set<MethodInsnNode> wrapped = new HashSet<>();
         traceInputs(call, wrapped, new HashSet<>());
@@ -336,9 +420,11 @@ public final class DataFlow {
         }
     }
 
-    private void collectProducerCalls(SourceValue value, Set<MethodInsnNode> consumedCalls, Set<AbstractInsnNode> visited) {
+    private void collectProducerCalls(SourceValue value, Set<MethodInsnNode> consumedCalls,
+            Set<AbstractInsnNode> visited) {
         for (AbstractInsnNode producer : value.insns) {
-            if (!visited.add(producer)) continue;
+            if (!visited.add(producer))
+                continue;
 
             if (producer instanceof MethodInsnNode producerCall) {
                 consumedCalls.add(producerCall);
@@ -351,7 +437,8 @@ public final class DataFlow {
 
     private void traceInputs(AbstractInsnNode insn, Set<MethodInsnNode> consumedCalls, Set<AbstractInsnNode> visited) {
         Frame<SourceValue> frame = frame(insn);
-        if (frame == null) return;
+        if (frame == null)
+            return;
 
         for (SourceValue input : operands(frame, insn)) {
             collectProducerCalls(input, consumedCalls, visited);
@@ -366,7 +453,8 @@ public final class DataFlow {
             Type[] args = Type.getArgumentTypes(minsn.desc);
             return args.length == 1 && args[0].getSort() <= Type.DOUBLE;
         }
-        return minsn.getOpcode() == Opcodes.INVOKEVIRTUAL && UNBOXING_METHODS.contains(minsn.name) && Type.getArgumentCount(minsn.desc) == 0;
+        return minsn.getOpcode() == Opcodes.INVOKEVIRTUAL && UNBOXING_METHODS.contains(minsn.name)
+                && Type.getArgumentCount(minsn.desc) == 0;
     }
 
     private static Integer resolveConstantIndex(SourceValue source) {
@@ -416,30 +504,39 @@ public final class DataFlow {
                 yield isWide(frame, 2) ? 3 : 4;
             }
 
-            case Opcodes.IASTORE, Opcodes.LASTORE, Opcodes.FASTORE, Opcodes.DASTORE, Opcodes.AASTORE, Opcodes.BASTORE, Opcodes.CASTORE,
-                 Opcodes.SASTORE -> 3;
+            case Opcodes.IASTORE, Opcodes.LASTORE, Opcodes.FASTORE, Opcodes.DASTORE, Opcodes.AASTORE, Opcodes.BASTORE,
+                    Opcodes.CASTORE,
+                    Opcodes.SASTORE ->
+                3;
 
             case Opcodes.IADD, Opcodes.LADD, Opcodes.FADD, Opcodes.DADD, Opcodes.ISUB, Opcodes.LSUB, Opcodes.FSUB,
-                 Opcodes.DSUB, Opcodes.IMUL, Opcodes.LMUL, Opcodes.FMUL, Opcodes.DMUL, Opcodes.IDIV, Opcodes.LDIV,
-                 Opcodes.FDIV, Opcodes.DDIV, Opcodes.IREM, Opcodes.LREM, Opcodes.FREM, Opcodes.DREM, Opcodes.ISHL,
-                 Opcodes.LSHL, Opcodes.ISHR, Opcodes.LSHR, Opcodes.IUSHR, Opcodes.LUSHR, Opcodes.IAND, Opcodes.LAND,
-                 Opcodes.IOR, Opcodes.LOR, Opcodes.IXOR, Opcodes.LXOR, Opcodes.LCMP, Opcodes.FCMPL, Opcodes.FCMPG,
-                 Opcodes.DCMPL, Opcodes.DCMPG,
-                 Opcodes.IALOAD, Opcodes.LALOAD, Opcodes.FALOAD, Opcodes.DALOAD, Opcodes.AALOAD, Opcodes.BALOAD, Opcodes.CALOAD,
-                 Opcodes.SALOAD,
-                 Opcodes.IF_ICMPEQ, Opcodes.IF_ICMPNE, Opcodes.IF_ICMPLT, Opcodes.IF_ICMPGE, Opcodes.IF_ICMPGT, Opcodes.IF_ICMPLE,
-                 Opcodes.IF_ACMPEQ, Opcodes.IF_ACMPNE,
-                 Opcodes.PUTFIELD, Opcodes.SWAP, Opcodes.DUP_X1 -> 2;
+                    Opcodes.DSUB, Opcodes.IMUL, Opcodes.LMUL, Opcodes.FMUL, Opcodes.DMUL, Opcodes.IDIV, Opcodes.LDIV,
+                    Opcodes.FDIV, Opcodes.DDIV, Opcodes.IREM, Opcodes.LREM, Opcodes.FREM, Opcodes.DREM, Opcodes.ISHL,
+                    Opcodes.LSHL, Opcodes.ISHR, Opcodes.LSHR, Opcodes.IUSHR, Opcodes.LUSHR, Opcodes.IAND, Opcodes.LAND,
+                    Opcodes.IOR, Opcodes.LOR, Opcodes.IXOR, Opcodes.LXOR, Opcodes.LCMP, Opcodes.FCMPL, Opcodes.FCMPG,
+                    Opcodes.DCMPL, Opcodes.DCMPG,
+                    Opcodes.IALOAD, Opcodes.LALOAD, Opcodes.FALOAD, Opcodes.DALOAD, Opcodes.AALOAD, Opcodes.BALOAD,
+                    Opcodes.CALOAD,
+                    Opcodes.SALOAD,
+                    Opcodes.IF_ICMPEQ, Opcodes.IF_ICMPNE, Opcodes.IF_ICMPLT, Opcodes.IF_ICMPGE, Opcodes.IF_ICMPGT,
+                    Opcodes.IF_ICMPLE,
+                    Opcodes.IF_ACMPEQ, Opcodes.IF_ACMPNE,
+                    Opcodes.PUTFIELD, Opcodes.SWAP, Opcodes.DUP_X1 ->
+                2;
 
             case Opcodes.I2L, Opcodes.I2F, Opcodes.I2D, Opcodes.L2I, Opcodes.L2F, Opcodes.L2D, Opcodes.F2I, Opcodes.F2L,
-                 Opcodes.F2D, Opcodes.D2I, Opcodes.D2L, Opcodes.D2F, Opcodes.I2B, Opcodes.I2C, Opcodes.I2S, Opcodes.INEG,
-                 Opcodes.LNEG, Opcodes.FNEG, Opcodes.DNEG, Opcodes.CHECKCAST, Opcodes.INSTANCEOF,
-                 Opcodes.ISTORE, Opcodes.LSTORE, Opcodes.FSTORE, Opcodes.DSTORE, Opcodes.ASTORE, Opcodes.POP, Opcodes.DUP,
-                 Opcodes.IFEQ, Opcodes.IFNE, Opcodes.IFLT, Opcodes.IFGE, Opcodes.IFGT, Opcodes.IFLE, Opcodes.IFNULL, Opcodes.IFNONNULL,
-                 Opcodes.TABLESWITCH, Opcodes.LOOKUPSWITCH,
-                 Opcodes.IRETURN, Opcodes.LRETURN, Opcodes.FRETURN, Opcodes.DRETURN, Opcodes.ARETURN, Opcodes.ATHROW,
-                 Opcodes.MONITORENTER, Opcodes.MONITOREXIT, Opcodes.ARRAYLENGTH, Opcodes.NEWARRAY, Opcodes.ANEWARRAY,
-                 Opcodes.GETFIELD, Opcodes.PUTSTATIC -> 1;
+                    Opcodes.F2D, Opcodes.D2I, Opcodes.D2L, Opcodes.D2F, Opcodes.I2B, Opcodes.I2C, Opcodes.I2S,
+                    Opcodes.INEG,
+                    Opcodes.LNEG, Opcodes.FNEG, Opcodes.DNEG, Opcodes.CHECKCAST, Opcodes.INSTANCEOF,
+                    Opcodes.ISTORE, Opcodes.LSTORE, Opcodes.FSTORE, Opcodes.DSTORE, Opcodes.ASTORE, Opcodes.POP,
+                    Opcodes.DUP,
+                    Opcodes.IFEQ, Opcodes.IFNE, Opcodes.IFLT, Opcodes.IFGE, Opcodes.IFGT, Opcodes.IFLE, Opcodes.IFNULL,
+                    Opcodes.IFNONNULL,
+                    Opcodes.TABLESWITCH, Opcodes.LOOKUPSWITCH,
+                    Opcodes.IRETURN, Opcodes.LRETURN, Opcodes.FRETURN, Opcodes.DRETURN, Opcodes.ARETURN, Opcodes.ATHROW,
+                    Opcodes.MONITORENTER, Opcodes.MONITOREXIT, Opcodes.ARRAYLENGTH, Opcodes.NEWARRAY, Opcodes.ANEWARRAY,
+                    Opcodes.GETFIELD, Opcodes.PUTSTATIC ->
+                1;
 
             default -> 0;
         };
